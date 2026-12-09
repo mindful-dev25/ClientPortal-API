@@ -27,7 +27,37 @@ namespace ClientPortal_API.Operations.v1
             {
                 _asnService = asnService;
                 _log = log;
-            } 
+            }
+
+            /// <summary>
+            /// Loads the ASN and checks that it belongs to the caller's client (plan S2).
+            /// Throws <see cref="NotFoundException"/> (404, was 401 for a missing ASN: plan B5)
+            /// or <see cref="UnauthorizedAccessException"/> (401).
+            /// </summary>
+            private async Task<AsnDTO.GetAsn> GetOwnedAsnAsync(int id)
+            {
+                AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
+
+                if (asn.ASNId <= 0)
+                {
+                    throw new NotFoundException($"ASN {id} does not exist.");
+                }
+
+                User.EnsureBelongsToClient(asn.ClientFKey);
+
+                return asn;
+            }
+
+            /// <summary>
+            /// Item procedures look items up by item id alone, so check the item is on this ASN (plan S2).
+            /// </summary>
+            private static void EnsureItemOnAsn(AsnDTO.GetAsn asn, int itemId)
+            {
+                if (asn.items is null || !asn.items.Any(item => item.Id == itemId))
+                {
+                    throw new NotFoundException($"Item {itemId} does not exist on ASN {asn.ASNId}.");
+                }
+            }
             
             /// <summary>
             /// Create an ASN
@@ -44,7 +74,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -152,7 +182,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -205,17 +235,9 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to see the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-                    
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized to view this resource.");
-                    }
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
 
-                    if (asn.ASNId > 0)
-                        return new OkObjectResult(asn);
-                    else
-                        return new NotFoundResult();
+                    return new OkObjectResult(asn);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
@@ -253,7 +275,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -306,7 +328,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -328,12 +350,7 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to update the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized edit to this resource.");
-                    }
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
 
                     #region Validate Model
 
@@ -421,7 +438,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -473,12 +490,7 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to see the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized to view this resource.");
-                    }
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
 
                     await _asnService.DeactivateAsnAsync(Int32.Parse(clientId), id);
 
@@ -520,7 +532,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -573,7 +585,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -595,12 +607,7 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to update the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized edit to this resource.");
-                    }
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
                     
                     #region Validate Model
 
@@ -720,7 +727,7 @@ namespace ClientPortal_API.Operations.v1
                         errors[1].errorMessage = $"It seems the item you are trying to add already exsists on the ASN: {id}";
                     }
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         error.StatusCode = 404;
                     }
@@ -746,7 +753,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -768,13 +775,8 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to update the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized edit to this resource.");
-                    }
-                    // Check if asn exists
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
+                    EnsureItemOnAsn(asn, itemId);
 
                     #region Validate Model
 
@@ -861,7 +863,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -914,12 +916,8 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to see the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized to edit this resource.");
-                    }
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
+                    EnsureItemOnAsn(asn, itemId);
 
                     await _asnService.DeleteAsnItemAsync(itemId);
 
@@ -961,7 +959,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -1008,12 +1006,25 @@ namespace ClientPortal_API.Operations.v1
             {
                 try
                 {
+                    await GetOwnedAsnAsync(id);
+
                     await _asnService.DeleteAsnItems(id);
 
                     return NoContent();
                 }
+                catch (UnauthorizedAccessException ex)
+                {
+                    return ResponseUtility.CreateErrorResponse(401, ex, "ASN_ITEMS_DELETE", $"An error occurred while deleting asn items with asnId: {id}", "Error deleting asn items.");
+                }
                 catch (Exception ex)
                 {
+                    _log.LogError(ex, "ASN_ITEMS_DELETE failed for ASN {AsnId}", id);
+
+                    if (ex is NotFoundException)
+                    {
+                        return new NotFoundResult();
+                    }
+
                     return ResponseUtility.CreateErrorResponse(
                         500,
                         ex,
@@ -1029,12 +1040,25 @@ namespace ClientPortal_API.Operations.v1
             {
                 try
                 {
+                    await GetOwnedAsnAsync(id);
+
                     await _asnService.BulkImportAsnItems(id, payload);
 
                     return NoContent();
                 }
+                catch (UnauthorizedAccessException ex)
+                {
+                    return ResponseUtility.CreateErrorResponse(401, ex, "BULK_IMPORT_ASN_ITEMS", "An error occurred while bulk importing asn items", "Error bulk importing asn items.");
+                }
                 catch (Exception ex)
                 {
+                    _log.LogError(ex, "BULK_IMPORT_ASN_ITEMS failed for ASN {AsnId}", id);
+
+                    if (ex is NotFoundException)
+                    {
+                        return new NotFoundResult();
+                    }
+
                     return ResponseUtility.CreateErrorResponse(
                         500,
                         ex,
@@ -1061,12 +1085,7 @@ namespace ClientPortal_API.Operations.v1
                     // Check if client allowed to update the asn
                     string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
 
-                    AsnDTO.GetAsn asn = await _asnService.GetAsnById(id);
-
-                    if (clientId != asn.ClientFKey.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized edit to this resource.");
-                    }
+                    AsnDTO.GetAsn asn = await GetOwnedAsnAsync(id);
 
                     var username = User.Claims.Where(c => c.Type == "username").Select(x => x.Value).FirstOrDefault();
 
@@ -1110,7 +1129,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }

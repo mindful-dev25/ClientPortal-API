@@ -42,7 +42,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }

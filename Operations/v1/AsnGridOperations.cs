@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using ClientPortal_API.Utility.v1;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
 using ClientPortal_API.DTOs.v1;
@@ -19,7 +20,6 @@ namespace ClientPortal_API.Operations.v1
         private readonly IGridService<GridResult<GridDTO.GetAsn>, GridDTO.GetAsnGridSearchParameters> _asnGridService;
         private readonly ILogger<AsnsGridOperations> _log;
 
-        private const string ClientIdField = "client_id";
 
         public AsnsGridOperations(ILogger<AsnsGridOperations> log, IGridService<GridResult<GridDTO.GetAsn>, GridDTO.GetAsnGridSearchParameters> asnGridService)
         {
@@ -34,12 +34,8 @@ namespace ClientPortal_API.Operations.v1
 
             try
             {
-                var claimClientId = User.Claims.FirstOrDefault(c => c.Type == ClientIdField)?.Value;
-
-                if (clientId.ToString() != claimClientId && claimClientId != "0")
-                {
-                    // throw new UnauthorizedAccessException($"You are not authorized to view this resource.");
-                }
+                // Callers only see their own client's ASNs; no client_id 0 exception (plan S2).
+                User.EnsureBelongsToClient(clientId);
 
                 var validateSearchParameters = searchParameters.Validate(new ValidationContext(searchParameters));
 
@@ -99,7 +95,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }

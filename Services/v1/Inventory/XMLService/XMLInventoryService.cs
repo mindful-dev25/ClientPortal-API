@@ -1,4 +1,5 @@
 using ClientPortal_API.DTOs.v1.Inventory;
+using ClientPortal_API.Utility.v1;
 using System.Reflection;
 using System.Text;
 using System.Xml;
@@ -13,20 +14,12 @@ namespace ClientPortal_API.Services.v1.Inventory.XMLService
         private readonly string _version = "2.9";
         private readonly IConfiguration _config;
 
-        public XmlInventoryService(IConfiguration config, ILogger<IXmlInventoryService> logger)
+        /// <param name="httpClient">Configured by XmlApiHttpClient.AddXmlApiClient (base address, timeout, TLS).</param>
+        public XmlInventoryService(HttpClient httpClient, IConfiguration config, ILogger<IXmlInventoryService> logger)
         {
+            _httpClient = httpClient;
             _log = logger;
             _config = config;
-            var handler = new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-            };
-            _httpClient = new HttpClient(handler)
-            {
-                BaseAddress = new Uri(_config["XMLAPI:HOST_URL"]),
-                Timeout = TimeSpan.FromSeconds(30)
-            };
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "ClientPortal-API-Client/1.0");
         }
         
        public async Task<string> UpdateInventorySKU(string inventoryId, UpdateInventoryDTO.UpdateInventorySku inventory, List<string> fields, string clientId, string authCode)
@@ -112,7 +105,7 @@ namespace ClientPortal_API.Services.v1.Inventory.XMLService
         var results = (string)errorElement.Attribute("results");
         if (results == "ERROR")
         {
-            throw new ArgumentException(errorResponse);
+            throw KnownErrors.FromXmlApi(errorResponse);
         }
         
         return responseXml;

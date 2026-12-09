@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using ClientPortal_API.Utility.v1;
+using AutoMapper;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1;
 using ClientPortal_API.Operations.v1;
@@ -56,7 +57,7 @@ namespace ClientPortal_API.Services.v1
         {
             try
             {
-                string serviceCacheKey = $"client_dashboard_{clientId}";
+                string serviceCacheKey = CacheKeys.ClientDashboard(clientId);
 
                 if (_cache.TryGetValue(serviceCacheKey, out DashboardDTO.GetClient clientDashboard))
                 {
@@ -138,7 +139,7 @@ namespace ClientPortal_API.Services.v1
         {
             try
             {
-                string serviceCacheKey = $"asn_inventory_dashboard_{clientId}";
+                string serviceCacheKey = CacheKeys.AsnInventoryDashboard(clientId);
 
                 if (_cache.TryGetValue(serviceCacheKey, out DashboardDTO.GetAsnInventory asnInventoryDashboard))
                 {

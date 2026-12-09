@@ -139,7 +139,7 @@ public class OrderGridService : IGridService<GridResult<GridDTO.GetOrder>, GridD
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 

@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using ClientPortal_API.Utility.v1;
+using AutoMapper;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.DTOs.v1;
@@ -400,7 +401,7 @@ namespace ClientPortal_API.Services.v1
         public async Task<WidgetDTO.GetAsn> GetAsnWidget(int clientId)
         {
             var asnWidgetData = new List<Widget.Asn>();
-            string serviceCacheKey = $"asn_widget_{clientId}";
+            string serviceCacheKey = CacheKeys.AsnWidget(clientId);
 
             try
             {

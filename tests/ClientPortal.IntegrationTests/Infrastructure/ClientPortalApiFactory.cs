@@ -71,6 +71,8 @@ public sealed class ClientPortalApiFactory : WebApplicationFactory<Program>
             ["JWT:Audience"] = "client-portal-tests",
             ["XMLAPI:HOST_URL"] = "https://xml-api.tests.invalid/",
             ["XMLAPI:AuthKey"] = XmlApiAuthKey,
+            // Tests log in many times from one address. RateLimitingTests lowers this to exercise the limit.
+            ["RateLimiting:Auth:PermitLimit"] = "100000",
         }));
 
         builder.ConfigureTestServices(services =>

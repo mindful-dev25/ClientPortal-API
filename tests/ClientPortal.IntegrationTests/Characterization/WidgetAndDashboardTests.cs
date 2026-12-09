@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using ClientPortal.IntegrationTests.Infrastructure;
 using ClientPortal_API.DTOs.v1;
+using ClientPortal_API.Utility.v1;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -125,10 +126,9 @@ public sealed class WidgetAndDashboardTests : IClassFixture<ClientPortalApiFacto
     }
 
     [Fact]
-    public async Task Service_error_mentioning_not_found_returns_404()
+    public async Task NotFoundException_from_a_service_returns_404()
     {
-        // Current behaviour (plan B9): the status comes from the exception's message text.
-        _factory.Widgets.GetTodaysOrdersWidget(OwnClient).ThrowsAsync(new InvalidOperationException("Client not found"));
+        _factory.Widgets.GetTodaysOrdersWidget(OwnClient).ThrowsAsync(new NotFoundException("Client 7 does not exist."));
         using var client = _factory.CreateClientFor(OwnClient);
 
         using var response = await client.GetAsync($"/api/v1/widgets/todays-orders/{OwnClient}");

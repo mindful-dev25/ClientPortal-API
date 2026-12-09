@@ -25,6 +25,25 @@ namespace ClientPortal_API.Operations.v1
                 _log = log;
             }
 
+            /// <summary>
+            /// Loads the inventory item and checks that it belongs to the caller's client (plan S2).
+            /// Throws <see cref="NotFoundException"/> (404, was 401 for a missing item: plan B5)
+            /// or <see cref="UnauthorizedAccessException"/> (401).
+            /// </summary>
+            private async Task<InventoryDTO.GetInventory> GetOwnedInventoryAsync(int inventoryId)
+            {
+                InventoryDTO.GetInventory inventory = await _inventoryService.GetInventoryById(inventoryId);
+
+                if (inventory.InventoryID <= 0)
+                {
+                    throw new NotFoundException($"Inventory {inventoryId} does not exist.");
+                }
+
+                User.EnsureBelongsToClient(inventory.ClientID);
+
+                return inventory;
+            }
+
             [HttpGet("{inventoryId}")]
             public async Task<ActionResult<InventoryDTO.GetInventory>> GetInventoryById(int inventoryId)
             {
@@ -33,20 +52,9 @@ namespace ClientPortal_API.Operations.v1
 
                 try
                 {
-                    // Check if client allowed to see the inventory
-                    string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
+                    InventoryDTO.GetInventory inventory = await GetOwnedInventoryAsync(inventoryId);
 
-                    InventoryDTO.GetInventory inventory = await _inventoryService.GetInventoryById(inventoryId);
-                    
-                    if (clientId != inventory.ClientID.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized to view this resource.");
-                    }
-
-                    if (inventory.InventoryID > 0)
-                        return new OkObjectResult(inventory);
-                    else
-                        return new NotFoundResult();
+                    return new OkObjectResult(inventory);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
@@ -62,7 +70,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -85,6 +93,8 @@ namespace ClientPortal_API.Operations.v1
 
                 try
                 {
+                    await GetOwnedInventoryAsync(inventoryId);
+
                     await _inventoryService.DeactivateInventoryById(inventoryId);
 
                     return NoContent();
@@ -103,7 +113,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -201,7 +211,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }

@@ -69,7 +69,8 @@ namespace ClientPortal_API.Services.v1
         public async Task<Auth.OwdUsers> IsValidUser(AuthDTO.PostLoginCredentials userCreds)
         {
             Auth.OwdUsers? owdUser = new Auth.OwdUsers();
-            owdUser = await _context.owdUsers.Where(x => x.login.Equals(userCreds.Username)).Where(y => y.password.Equals(userCreds.Password)).FirstOrDefaultAsync();
+            // Inactive accounts cannot log in (plan S9).
+            owdUser = await _context.owdUsers.Where(x => x.login.Equals(userCreds.Username)).Where(y => y.password.Equals(userCreds.Password)).Where(z => z.is_active).FirstOrDefaultAsync();
             return owdUser;
         }
 

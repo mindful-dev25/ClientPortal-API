@@ -99,7 +99,7 @@ namespace ClientPortal_API.Services.v1.Inventory
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
     }

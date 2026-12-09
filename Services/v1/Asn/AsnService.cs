@@ -18,15 +18,17 @@ namespace ClientPortal_API.Services.v1.Asn
         private readonly IConfiguration _config;
         private readonly ILogger<IAsnService> _log;
         private readonly IMemoryCache _cache;
+        private readonly ICacheInvalidator _cacheInvalidator;
 
         private readonly DataContext _context;
-        public AsnService(IMapper mapper, DataContext context, IConfiguration config, ILogger<IAsnService> log, IMemoryCache cache)
+        public AsnService(IMapper mapper, DataContext context, IConfiguration config, ILogger<IAsnService> log, IMemoryCache cache, ICacheInvalidator cacheInvalidator)
         {
             _mapper = mapper;
             _context = context;
             _config = config;
             _log = log;
             _cache = cache;
+            _cacheInvalidator = cacheInvalidator;
         }
 
         /// <summary>
@@ -166,11 +168,11 @@ namespace ClientPortal_API.Services.v1.Asn
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
                 _log.LogInformation($"Removing ASN cache for client id: {clientId}");
-                CacheUtility.ClearCacheKeys(_cache, $"grid_asn_{clientId}");
+                _cache.InvalidateAsnData(_cacheInvalidator, clientId);
 
                 StringBuilder sbResult = new StringBuilder();
 
@@ -185,7 +187,7 @@ namespace ClientPortal_API.Services.v1.Asn
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -276,7 +278,7 @@ namespace ClientPortal_API.Services.v1.Asn
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
                 StringBuilder sbResult = new StringBuilder();
@@ -291,7 +293,7 @@ namespace ClientPortal_API.Services.v1.Asn
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -347,13 +349,13 @@ namespace ClientPortal_API.Services.v1.Asn
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -415,16 +417,16 @@ namespace ClientPortal_API.Services.v1.Asn
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
                 _log.LogInformation($"Removing ASN cache for client id: {clientId}");
-                CacheUtility.ClearCacheKeys(_cache, $"grid_asn_{clientId}");
+                _cache.InvalidateAsnData(_cacheInvalidator, clientId);
 
             }
             catch(Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -546,11 +548,11 @@ namespace ClientPortal_API.Services.v1.Asn
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
                 _log.LogInformation($"Removing ASN cache for client id: {clientId}");
-                CacheUtility.ClearCacheKeys(_cache, $"grid_asn_{clientId}");
+                _cache.InvalidateAsnData(_cacheInvalidator, clientId);
 
                 StringBuilder sbResult = new StringBuilder();
 
@@ -565,7 +567,7 @@ namespace ClientPortal_API.Services.v1.Asn
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
     }

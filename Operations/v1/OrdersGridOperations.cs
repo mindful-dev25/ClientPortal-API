@@ -34,6 +34,10 @@ namespace ClientPortal_API.Operations.v1
 
             try
             {
+                // Callers only see their own client's orders; no client_id 0 exception (plan S2).
+                // Checked before validation so another client's grid is refused, not reported as invalid.
+                User.EnsureBelongsToClient(client_id);
+
                 #region Validate Model
 
                 if (!ModelState.IsValid)
@@ -44,13 +48,6 @@ namespace ClientPortal_API.Operations.v1
                 }
 
                 #endregion
-
-                var clientId = User.Claims.FirstOrDefault(c => c.Type == "client_id")?.Value;
-
-                if (clientId != client_id.ToString() && clientId != "0")
-                {
-                    // throw new UnauthorizedAccessException($"You are not authorized to view this resource.");
-                }
 
                 var validateSearchParameters = searchParameters.Validate(new ValidationContext(searchParameters));
 
@@ -116,7 +113,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }

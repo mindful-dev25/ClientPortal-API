@@ -32,6 +32,24 @@ namespace ClientPortal_API.Operations.v1
                 _log = log;
             }
 
+            /// <summary>
+            /// Loads the order and checks that it belongs to the caller's client (plan S2).
+            /// Throws <see cref="NotFoundException"/> (404) or <see cref="UnauthorizedAccessException"/> (401).
+            /// </summary>
+            private async Task<OrderDTO.GetOrder> GetOwnedOrderAsync(int orderId)
+            {
+                OrderDTO.GetOrder order = await _orderService.GetOrderById(orderId);
+
+                if (order.OrderId <= 0)
+                {
+                    throw new NotFoundException($"Order {orderId} does not exist.");
+                }
+
+                User.EnsureBelongsToClient(order.ClientId);
+
+                return order;
+            }
+
             [HttpGet("{orderId}")]
             public async Task<ActionResult<OrderDTO.GetOrder>> GetOrderById(int orderId)
             {
@@ -40,10 +58,7 @@ namespace ClientPortal_API.Operations.v1
 
                 try
                 {
-                    // Check if client allowed to see the order
-                    string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
-
-                    OrderDTO.GetOrder order = await _orderService.GetOrderById(orderId);
+                    OrderDTO.GetOrder order = await GetOwnedOrderAsync(orderId);
                     return new OkObjectResult(order);
                 }
                 catch (UnauthorizedAccessException ex)
@@ -82,7 +97,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -127,8 +142,7 @@ namespace ClientPortal_API.Operations.v1
 
                 try
                 {
-                    // Check if client allowed to see the order
-                    string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
+                    await GetOwnedOrderAsync(orderId);
 
                     await _orderService.UnpostOrder(orderId);
 
@@ -170,7 +184,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -214,10 +228,13 @@ namespace ClientPortal_API.Operations.v1
 
                 try
                 {
-                    // Check if client allowed to see the order
-                    string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
+                    await GetOwnedOrderAsync(orderId);
 
-                    UpdateOrderDTO.UpdateOrderResponse result = await _orderService.UnholdOrder(orderId, creator);
+                    // The audit user comes from the token. The {creator} route segment is kept so existing
+                    // callers still match the route, but its value is ignored (plan S7).
+                    string username = User.GetUsername() ?? throw new UnauthorizedAccessException("Username not found.");
+
+                    UpdateOrderDTO.UpdateOrderResponse result = await _orderService.UnholdOrder(orderId, username);
 
                     return new OkObjectResult(result);
                 }
@@ -257,7 +274,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -304,7 +321,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -318,20 +335,14 @@ namespace ClientPortal_API.Operations.v1
 
                 try
                 {
-                    string? clientId = User.Claims.Where(c => c.Type == "client_id").Select(x => x.Value).FirstOrDefault();
-
-                    OrderDTO.GetOrder checkOrder = await _orderService.GetOrderById(orderId);
-
-                    if (clientId != checkOrder.ClientId.ToString())
-                    {
-                        throw new UnauthorizedAccessException($"You are not authorized to view this resource.");
-                    }
+                    await GetOwnedOrderAsync(orderId);
 
                     #region Validate Model
 
+                    // Invalid input is a 400 (was thrown as a plain Exception and returned 500).
                     if (!ModelState.IsValid)
                     {
-                        throw new Exception(
+                        throw new ArgumentException(
                             ValidationExtension.GetFullErrorMessage(ModelState)
                         );
                     }
@@ -410,7 +421,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -457,7 +468,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -536,7 +547,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -624,7 +635,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -712,7 +723,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }
@@ -758,7 +769,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (!contentType.Equals("application/json"))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -787,10 +798,13 @@ namespace ClientPortal_API.Operations.v1
                     #endregion
                     
 
+                    // The response returns the order named in the body, so it must belong to the caller (plan S2).
+                    OrderDTO.GetOrder checkOrder = await GetOwnedOrderAsync(Int32.Parse(updateLineItemsReq.OrderId));
+
                     await _xmlOrderService.UpdateLineItems(clientId, authCode, orderId, updateLineItemsReq.LineItems);
-                    
-                    OrderDTO.GetOrder checkOrder = await _orderService.GetOrderById(Int32.Parse(updateLineItemsReq.OrderId));
-                    
+
+                    checkOrder = await _orderService.GetOrderById(checkOrder.OrderId);
+
                     return new OkObjectResult(checkOrder);
                 }
                 catch (UnauthorizedAccessException ex)
@@ -861,7 +875,7 @@ namespace ClientPortal_API.Operations.v1
                 {
                     _log.LogError(ex, ex.Message);
 
-                    if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                    if (ex is NotFoundException)
                     {
                         return new NotFoundResult();
                     }

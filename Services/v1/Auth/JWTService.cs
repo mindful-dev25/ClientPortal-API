@@ -68,7 +68,7 @@ namespace ClientPortal_API.Services.v1
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -118,9 +118,10 @@ namespace ClientPortal_API.Services.v1
 
                 return principal;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                throw new Exception("Invalid tokens provided");
+                // A bad or tampered token is an authentication failure (401), not a server error.
+                throw new UnauthorizedAccessException("Invalid tokens provided", ex);
             }
         }            
     }

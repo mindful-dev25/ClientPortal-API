@@ -25,9 +25,24 @@ namespace ClientPortal_API.DTOs.v1
             [JsonPropertyName("isShipped")]
             public bool? IsShipped { get; set; }
 
+            /// <summary>Filter on void orders.</summary>
+            [FromQuery(Name = "isVoid")]
+            [JsonPropertyName("isVoid")]
+            public bool? IsVoid
+            {
+                get => _isVoid ?? IsVoidLegacy;
+                set => _isVoid = value;
+            }
+
+            private bool? _isVoid;
+
+            /// <summary>
+            /// Deprecated: use <c>isVoid</c>. The void filter used to be bound from <c>isValid</c> (plan B3);
+            /// that name is still accepted so existing callers keep working.
+            /// </summary>
             [FromQuery(Name = "isValid")]
             [JsonPropertyName("isValid")]
-            public bool? IsVoid { get; set; }
+            public bool? IsVoidLegacy { get; set; }
 
             [FromQuery(Name = "customerName")]
             [JsonPropertyName("customerName")]

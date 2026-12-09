@@ -147,18 +147,26 @@ Each phase is a set of small, reviewable PRs. The service keeps running and the 
 - [ ] Protect the deploy branch: add an Azure DevOps **build validation** policy that uses the pipeline, so a failing build blocks the merge. _(Repository setting; needs an admin.)_
 - [x] Pipeline: a **Validate** stage (restore, build, test, publish results) runs on PRs and pushes. **Deploy** runs only on `master` after Validate passes, and publishes the API project only. Which branch deploys is unchanged (`master`).
 - [x] Junk removed: `__azurite_db_table__.json` (tracked) and `.DS_Store` deleted and git-ignored. `*.csproj.user` was already ignored. README written (setup, config keys, run, test, CI). `appsettings.Example.json` template added.
-- [x] `tests/ClientPortal.IntegrationTests` with `WebApplicationFactory`. SQL- and XML-backed services are faked (NSubstitute), and users and refresh tokens use the EF in-memory provider, so **no database is needed**. It covers the route table, token required on every endpoint, client isolation where it exists, status codes, the error body, pagination headers, and login/refresh. `KnownIssues/` holds skipped tests for S2, S4, S7, S9, B3, B4, B5 and B9, to be un-skipped as each is fixed.
+- [x] `tests/ClientPortal.IntegrationTests` with `WebApplicationFactory`. SQL- and XML-backed services are faked (NSubstitute), and users and refresh tokens use the EF in-memory provider, so **no database is needed**. It covers the route table, token required on every endpoint, client isolation where it exists, status codes, the error body, pagination headers, and login/refresh. `KnownIssues/` held skipped tests for S2, S4, S7, S9, B3, B4, B5 and B9; Phase 1 turned them into passing tests under `Security/` and `Characterization/` and removed the folder.
 - [x] `.editorconfig`, `Directory.Build.props`, `Directory.Packages.props` (central package versions, no version changes). Dockerfile and `.dockerignore` updated to match.
 - [ ] _Moved to Phase 7:_ database-backed tests (Testcontainers SQL Server), which need the procedure/view schema in source control first.
 
-### Phase 1 — Critical security & bug fixes (in place, before moving files) · _M_
-- [ ] **S2** Restore and add tenant checks on every endpoint listed above, with an integration test per endpoint proving client A cannot touch client B's resource.
-- [ ] **S3** Remove `DangerousAcceptAnyServerCertificateValidator`. If the XML host uses a private CA, pin or trust that CA explicitly.
-- [ ] **S4** Developer exception page only in Development. Stop returning `ex.Message` to callers.
-- [ ] **S7** Take `creator` from the token, and deprecate the route segment.
-- [ ] **S9** Reject inactive users at login and refresh.
-- [ ] **S8** Add the built-in `RateLimiter` on `/auth` and `/refresh`.
-- [ ] **B1–B6, B9** Fix the bugs listed in §2.2.
+### Phase 1 — Critical security & bug fixes (in place, before moving files) · _M_ · **done, pending a green CI run**
+Decisions taken: **no `client_id = 0` exception** (every endpoint serves only the caller's own client; §6 question 3 is closed), and a **fractional `declaredValue` is rejected with 400** instead of changing the procedure. Cross-client access stays **401**, as the existing checks returned; missing resources are **404**.
+
+- [x] **S2** Ownership checks via `ClaimsPrincipalExtensions.EnsureBelongsToClient` on the order and ASN grids (strict, no `client_id 0`), `GET /orders/{id}`, `unpost`, `unhold`, `PUT /orders/{id}`, line-items (the order named in the **body** is checked before the XML call), inventory get/deactivate, and every ASN action including `delete-items` and `bulk-import-asn-items`. _Also found and fixed:_ ASN item update/delete took the item id without checking it belonged to the ASN in the route, so an item of another client's ASN could be changed through one's own ASN. The item must now be on that ASN (404 otherwise). `hold`, `void` and `sku-update` are already scoped by the XML API (token client id plus per-order auth code) and are unchanged until S5. Tests: `Security/ClientIsolationTests.cs`.
+- [x] **S3** XML API clients come from `IHttpClientFactory` (`Utility/v1/XmlApiHttpClient.cs`, also fixes **B7**). Certificates are validated normally. If the host uses a certificate that is not publicly trusted, set `XMLAPI:PinnedCertificateSha256` to accept that one certificate. **Check before deploying** that the XML API host's certificate validates from the server, or set the pin.
+- [x] **S4** Developer exception page only in Development; elsewhere `UseExceptionHandler` returns the standard error body with a trace id. `ServerErrorSanitizingFilter` replaces the exception text in every 5xx error body with a generic message and trace id (4xx messages are unchanged). Exceptions are still logged in full.
+- [x] **S7** `unhold` records the username from the token. The `{creator}` route segment is still accepted, so the frontend keeps working, but ignored; drop it in v2.
+- [x] **S8** Built-in rate limiter on `/auth` and `/refresh`: `RateLimiting:Auth:PermitLimit` (default 20) per `RateLimiting:Auth:WindowSeconds` (default 60) per client IP, 429 when exceeded. The client IP comes from the forwarded-headers middleware, so it is only right if nginx's address is trusted there (it is when nginx runs on the same host).
+- [x] **S9** Inactive users cannot log in, and refresh is refused once a user is removed or deactivated. A malformed access token on refresh is now 401 instead of 500.
+- [x] **B1** `CacheUtility` (reflection, cleared everything) replaced by `Utility/v1/CacheInvalidation.cs`: an ASN write drops that client's ASN grid pages (change-token region), ASN widget and dashboards only.
+- [x] **B2** Fractional `declaredValue` returns 400 (`UpdateOrder.Validate`). Validation failures on `PUT /orders/{id}` are 400 instead of 500.
+- [x] **B3** The void filter binds from `isVoid`; `isValid` is still accepted as a deprecated alias.
+- [x] **B4** `RequestValidation.IsJsonContentType` accepts parameters such as `; charset=utf-8`.
+- [x] **B5** Missing ASN, inventory or order is 404 (checked before ownership).
+- [x] **B6** All 13 `throw ex;` are now `throw;`.
+- [x] **B9** Services throw `NotFoundException` (via `KnownErrors`) for "does not exist / not found" from procedures and the XML API; controllers map the exception type to 404, not the message text.
 - [ ] Plan **S1 / S5 / S6**, which need decisions (see §6) and are delivered in Phase 5.
 
 ### Phase 2 — Platform upgrade · _S–M_
@@ -237,6 +245,6 @@ public async Task<AsnDetails> GetAsync(int id, CancellationToken ct)
 
 1. **Is `owd_users` shared with other OWD systems** (for example the legacy app behind the XML API)? This decides how passwords are migrated to hashes.
 2. **Who owns the database schema and procedures:** this repo, or a DBA or another team? This decides the SQL project vs DbUp vs "read-only consumer" choice.
-3. **Is `client_id = 0` meant to be an admin who can see every client?** The grid code hints at it. It needs to become an explicit, tested policy.
+3. ~~**Is `client_id = 0` meant to be an admin who can see every client?**~~ **Decided in Phase 1: no.** Every endpoint serves only the caller's own client. An admin view, if needed, becomes an explicit role in Phase 5.
 4. **Can the frontend take a v2 API** (new routes, ProblemDetails errors), or must the v1 contract stay frozen?
 5. **Target runtime:** .NET 10 LTS is recommended. Confirm the self-hosted build agent and server can run it.

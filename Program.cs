@@ -14,6 +14,10 @@ using ClientPortal_API.Services.v1.ShipMethodList;
 using ClientPortal_API.Services.v1.Facility;
 using ClientPortal_API.Services.v1.Inventory.XMLService;
 using ClientPortal_API.Services.v1.Orders.XMLService;
+using ClientPortal_API.Schemas.v1;
+using ClientPortal_API.Utility.v1;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -39,15 +43,37 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<JWTService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
-builder.Services.AddScoped<IXmlOrderService, XmlOrderService>();
+builder.Services.AddXmlApiClient<IXmlOrderService, XmlOrderService>(TimeSpan.FromSeconds(60));
 
 builder.Services.AddScoped<IAsnService, AsnService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
-builder.Services.AddScoped<IXmlInventoryService, XmlInventoryService>();
+builder.Services.AddXmlApiClient<IXmlInventoryService, XmlInventoryService>(TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<IShipMethodListService, ShipMethodListService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 
-builder.Services.AddControllers();
+builder.Services.AddSingleton<ICacheInvalidator, CacheInvalidator>();
+
+// Keep internal exception text out of 5xx responses (plan S4).
+builder.Services.AddControllers(options => options.Filters.Add<ServerErrorSanitizingFilter>());
+
+// Limit login and refresh attempts per client IP (plan S8). Behind nginx on the same host the
+// forwarded-headers middleware below supplies the real client IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
+    {
+        var config = httpContext.RequestServices.GetRequiredService<IConfiguration>();
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = config.GetValue("RateLimiting:Auth:PermitLimit", 20),
+                Window = TimeSpan.FromSeconds(config.GetValue("RateLimiting:Auth:WindowSeconds", 60)),
+                QueueLimit = 0,
+            });
+    });
+});
 
 // Add AppInsights
 builder.Services.AddApplicationInsightsTelemetry(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]);
@@ -122,6 +148,33 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 
+// Developer exception page only in Development; elsewhere a generic error body (plan S4).
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+else
+{
+    app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new API.ErrorResponses
+        {
+            errorResponses = new[]
+            {
+                new API.ErrorResponse
+                {
+                    errorCode = "UNHANDLED_ERROR",
+                    errorMessage = ServerErrorSanitizingFilter.GenericMessage,
+                    errorDetails = $"Trace id: {System.Diagnostics.Activity.Current?.Id ?? context.TraceIdentifier}",
+                },
+            },
+        });
+    }));
+}
+
+app.UseRateLimiter();
+
 app.UseAuthentication();
 
 // Configure the HTTP request pipeline.
@@ -151,8 +204,6 @@ else
         c.SwaggerEndpoint("/api/swagger/v1/swagger.json", "ClientPortal API");
     });
 }
-
-app.UseDeveloperExceptionPage();
 
 app.UseAuthorization();
 

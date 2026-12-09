@@ -53,8 +53,16 @@ namespace ClientPortal_API.DTOs.v1.Order
 
             [JsonPropertyName("shipping")]
             public UpdateOrderDTO.Shipping? shipping { get; set; }
-            public IEnumerable<ValidationResult> Validate(ValidationContext validationContext){
-                return new List<ValidationResult>();
+            public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+            {
+                // dbo.p_portal_order_update declares @declaredValue INT, so cents would be silently dropped
+                // (plan B2). Reject them until the procedure and column take decimals.
+                if (DeclaredValue is decimal declaredValue && declaredValue != decimal.Truncate(declaredValue))
+                {
+                    yield return new ValidationResult(
+                        "The Declared Value must be a whole number.",
+                        new[] { nameof(DeclaredValue) });
+                }
             }
         }
         

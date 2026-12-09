@@ -22,12 +22,15 @@ public class AsnGridService : IGridService<GridResult<GridDTO.GetAsn>, GridDTO.G
     private int _slidingCacheTTL = 60;
     private int _absoluteCacheTTL = 3600;
 
-    public AsnGridService(DataContext context, ILogger<AsnGridService> log, IMemoryCache cache, IConfiguration config)
+    private readonly ICacheInvalidator _cacheInvalidator;
+
+    public AsnGridService(DataContext context, ILogger<AsnGridService> log, IMemoryCache cache, IConfiguration config, ICacheInvalidator cacheInvalidator)
     {
         _context = context;
         _config = config;
         _cache = cache;
         _log = log;
+        _cacheInvalidator = cacheInvalidator;
 
         SetCacheTTL();
     }
@@ -96,7 +99,9 @@ public class AsnGridService : IGridService<GridResult<GridDTO.GetAsn>, GridDTO.G
                             .SetSlidingExpiration(TimeSpan.FromSeconds(_slidingCacheTTL))
                             .SetAbsoluteExpiration(TimeSpan.FromSeconds(_absoluteCacheTTL))
                             .SetPriority(CacheItemPriority.Normal)
-                            .SetSize(1024);
+                            .SetSize(1024)
+                            // Dropped when this client's ASNs change (AsnService -> InvalidateAsnData).
+                            .AddExpirationToken(_cacheInvalidator.GetChangeToken(CacheKeys.AsnGridRegion(clientId)));
 
                         _cache.Set(serviceCacheKey, asns, cacheEntryOptions);
                     }

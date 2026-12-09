@@ -98,7 +98,7 @@ namespace ClientPortal_API.Services.v1.Orders
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -156,7 +156,7 @@ namespace ClientPortal_API.Services.v1.Orders
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -226,7 +226,7 @@ namespace ClientPortal_API.Services.v1.Orders
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -357,7 +357,7 @@ namespace ClientPortal_API.Services.v1.Orders
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
                 StringBuilder sbResult = new StringBuilder();
@@ -373,7 +373,7 @@ namespace ClientPortal_API.Services.v1.Orders
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
 
@@ -729,7 +729,7 @@ namespace ClientPortal_API.Services.v1.Orders
 
                 if (string.IsNullOrEmpty(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()).Equals(false))
                 {
-                    throw new Exception(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString());
+                    throw KnownErrors.FromStoredProcedure(parameters.Find(p => p.ParameterName.Equals("@O_ErrorMessage")).Value.ToString()!);
                 }
 
                 StringBuilder sbResult = new StringBuilder();

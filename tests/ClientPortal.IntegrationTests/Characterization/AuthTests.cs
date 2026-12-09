@@ -87,18 +87,6 @@ public sealed class AuthTests : IClassFixture<ClientPortalApiFactory>
     }
 
     [Fact]
-    public async Task Login_with_a_charset_in_the_content_type_returns_400()
-    {
-        // Current behaviour (plan B4).
-        using var client = _factory.CreateClient();
-
-        using var response = await client.PostAsync(
-            "/api/v1/auth", Json(new { username = "alice", password = Password }, "application/json; charset=utf-8"));
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
     public async Task Refresh_rotates_the_refresh_token()
     {
         using var client = _factory.CreateClient();

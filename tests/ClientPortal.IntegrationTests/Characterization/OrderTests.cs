@@ -61,15 +61,14 @@ public sealed class OrderTests : IClassFixture<ClientPortalApiFactory>
     }
 
     [Fact]
-    public async Task Update_order_with_a_charset_in_the_content_type_returns_400()
+    public async Task Update_order_with_a_non_json_content_type_is_rejected()
     {
-        // Current behaviour (plan B4): only the exact string "application/json" is accepted.
         using var client = _factory.CreateClientFor(OwnClient);
 
         using var response = await client.PutAsync(
-            $"/api/v1/orders/{OrderId}", Json(ValidOrderUpdate(), "application/json; charset=utf-8"));
+            $"/api/v1/orders/{OrderId}", Json(ValidOrderUpdate(), "text/plain"));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.IsSuccessStatusCode, $"Expected an error status, got {(int)response.StatusCode}.");
         Assert.Empty(_factory.Orders.ReceivedCalls());
     }
 
@@ -138,12 +137,53 @@ public sealed class OrderTests : IClassFixture<ClientPortalApiFactory>
         Assert.False(response.IsSuccessStatusCode, $"Expected an error status, got {(int)response.StatusCode}.");
     }
 
-    private static object ValidOrderUpdate() => new
+    [Fact]
+    public async Task Update_order_accepts_a_json_content_type_with_a_charset()
+    {
+        // Plan B4: "application/json; charset=utf-8" used to be rejected with 400.
+        _factory.Orders.GetOrderById(OrderId).Returns(new OrderDTO.GetOrder { OrderId = OrderId, ClientId = OwnClient });
+        _factory.Orders.UpdateOrder(OrderId, Arg.Any<UpdateOrderDTO.UpdateOrder>())
+            .Returns(new OrderDTO.GetOrder { OrderId = OrderId, ClientId = OwnClient });
+        using var client = _factory.CreateClientFor(OwnClient);
+
+        using var response = await client.PutAsync(
+            $"/api/v1/orders/{OrderId}", Json(ValidOrderUpdate(), "application/json; charset=utf-8"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_order_with_a_fractional_declared_value_returns_400()
+    {
+        // Plan B2: the procedure stores declaredValue as INT, so cents are rejected instead of dropped.
+        _factory.Orders.GetOrderById(OrderId).Returns(new OrderDTO.GetOrder { OrderId = OrderId, ClientId = OwnClient });
+        using var client = _factory.CreateClientFor(OwnClient);
+
+        using var response = await client.PutAsync($"/api/v1/orders/{OrderId}", Json(ValidOrderUpdate(declaredValue: 10.5m)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await _factory.Orders.DidNotReceiveWithAnyArgs().UpdateOrder(default, default!);
+    }
+
+    [Fact]
+    public async Task Unhold_records_the_username_from_the_token_not_the_route()
+    {
+        // Plan S7: the {creator} route segment used to be written to the audit trail as given.
+        _factory.Orders.GetOrderById(OrderId).Returns(new OrderDTO.GetOrder { OrderId = OrderId, ClientId = OwnClient });
+        using var client = _factory.CreateClientFor(OwnClient, username: "real.user");
+
+        using var response = await client.PatchAsync($"/api/v1/orders/{OrderId}/someone.else/unhold", content: null);
+
+        Assert.True(response.IsSuccessStatusCode, $"Expected success, got {(int)response.StatusCode}.");
+        await _factory.Orders.Received(1).UnholdOrder(OrderId, "real.user");
+    }
+
+    private static object ValidOrderUpdate(decimal declaredValue = 10m) => new
     {
         carrier = "UPS",
         carrierReferenceNumber = "UPS.GND",
         shipPaymentType = "SENDER",
-        declaredValue = 10.5m,
+        declaredValue,
         requestSaturdayDelivery = false,
         requestSignatureConfirmation = false,
         avsOveride = false,

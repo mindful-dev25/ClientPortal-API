@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using ClientPortal_API.Utility.v1;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ClientPortal_API.Services.v1;
 using ClientPortal_API.DTOs.v1;
 using Microsoft.AspNetCore.Authorization;
@@ -25,6 +27,7 @@ namespace ClientPortal_API.Operations.v1
         }
 
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitPolicies.Auth)]
         [HttpPost]
         [Route("auth")]
         public async Task<ActionResult<AuthDTO.GetJwtToken>> PostAuthorize(AuthDTO.PostLoginCredentials credentials)
@@ -36,7 +39,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -108,7 +111,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }
@@ -146,6 +149,7 @@ namespace ClientPortal_API.Operations.v1
         }
 
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitPolicies.Auth)]
         [HttpPost]
         [Route("refresh")]
         public async Task<ActionResult<AuthDTO.GetJwtToken>> PostRefresh(AuthDTO.GetJwtToken token)
@@ -157,7 +161,7 @@ namespace ClientPortal_API.Operations.v1
                 // Content Type
                 if (Request.Headers.TryGetValue("content-type", out StringValues contentType))
                 {
-                    if (contentType.Equals("application/json").Equals(false))
+                    if (!RequestValidation.IsJsonContentType(contentType))
                     {
                         return new BadRequestResult();
                     }
@@ -185,6 +189,12 @@ namespace ClientPortal_API.Operations.v1
                 }
 
                 Auth.OwdUsers owdUser = await _userService.GetUserByUsername(username);
+
+                // The account may have been removed or deactivated since the token was issued (plan S9).
+                if (owdUser == null || !owdUser.is_active)
+                {
+                    throw new UnauthorizedAccessException("Invalid attempt!");
+                }
 
                 Auth.Tokens newJwtToken = _jWTService.GenerateRefreshToken(owdUser);
 
@@ -243,7 +253,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }

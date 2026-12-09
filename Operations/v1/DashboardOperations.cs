@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using ClientPortal_API.Utility.v1;
+using Microsoft.AspNetCore.Mvc;
 using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.Services.v1;
 using ClientPortal_API.DTOs.v1;
@@ -73,7 +74,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }
@@ -164,7 +165,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }
@@ -255,7 +256,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }
@@ -346,7 +347,7 @@ namespace ClientPortal_API.Operations.v1
             {
                 _log.LogError(ex, ex.Message);
 
-                if (ex.Message.Contains("not found") || ex.Message.Contains("does not exist"))
+                if (ex is NotFoundException)
                 {
                     return new NotFoundResult();
                 }

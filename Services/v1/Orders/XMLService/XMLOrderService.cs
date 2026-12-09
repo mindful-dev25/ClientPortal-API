@@ -1,4 +1,5 @@
 using AutoMapper;
+using ClientPortal_API.Utility.v1;
 using ClientPortal_API.DTOs.v1.Order;
 using System.Text;
 using System.Xml;
@@ -16,21 +17,13 @@ namespace ClientPortal_API.Services.v1.Orders.XMLService
         private readonly IConfiguration _config;
 
         
-        public XmlOrderService(IMapper mapper, IConfiguration config, ILogger<IXmlOrderService> logger)
+        /// <param name="httpClient">Configured by XmlApiHttpClient.AddXmlApiClient (base address, timeout, TLS).</param>
+        public XmlOrderService(HttpClient httpClient, IMapper mapper, IConfiguration config, ILogger<IXmlOrderService> logger)
         {
+            _httpClient = httpClient;
             _mapper = mapper;
             _log = logger;
             _config = config;
-            var handler = new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-            };
-            _httpClient = new HttpClient(handler)
-            {
-                BaseAddress = new Uri(_config["XMLAPI:HOST_URL"]),
-                Timeout = TimeSpan.FromSeconds(60)
-            };
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "ClientPortal-API-Client/1.0");
         }
 
         public async Task<string> HoldOrder(string clientId, string authCode, int orderId)
@@ -68,7 +61,7 @@ namespace ClientPortal_API.Services.v1.Orders.XMLService
                 var results = (string)errorElement.Attribute("results");
                 if (results == "ERROR")
                 {
-                    throw new ArgumentException(errorResponse);
+                    throw KnownErrors.FromXmlApi(errorResponse);
                 }
                 
                 return responseXml;
@@ -120,7 +113,7 @@ namespace ClientPortal_API.Services.v1.Orders.XMLService
                 var results = (string)errorElement.Attribute("results");
                 if (results == "ERROR")
                 {
-                    throw new ArgumentException(errorResponse);
+                    throw KnownErrors.FromXmlApi(errorResponse);
                 }
                 
                 return responseXml;
@@ -186,7 +179,7 @@ namespace ClientPortal_API.Services.v1.Orders.XMLService
                 var results = (string)errorElement.Attribute("results");
                 if (results == "ERROR")
                 {
-                    throw new ArgumentException(errorResponse);
+                    throw KnownErrors.FromXmlApi(errorResponse);
                 }
 
                 return responseXml;

@@ -74,7 +74,7 @@ namespace ClientPortal_API.Services.v1.ShipMethodList
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
         }
     }

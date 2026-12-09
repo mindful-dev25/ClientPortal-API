@@ -134,6 +134,23 @@ public sealed class GridTests : IClassFixture<ClientPortalApiFactory>
         IsLastPage = true,
     };
 
+    [Theory]
+    [InlineData("isVoid=true")]
+    [InlineData("isValid=true")] // deprecated alias, still accepted
+    public async Task Order_grid_void_filter_reaches_the_service(string filter)
+    {
+        // Plan B3: the void filter used to bind only from "isValid".
+        _factory.OrderGrid
+            .GetDataAsync(OwnClient, Arg.Any<GridDTO.GetOrderGridSearchParameters>())
+            .Returns(Page(new GridDTO.GetOrder()));
+        using var client = _factory.CreateClientFor(OwnClient);
+
+        using var response = await client.GetAsync($"/api/client-portal/v1/orders/client/{OwnClient}?{Paging}&{filter}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await _factory.OrderGrid.Received(1).GetDataAsync(OwnClient, Arg.Is<GridDTO.GetOrderGridSearchParameters>(p => p.IsVoid == true));
+    }
+
     private static void AssertPaginationHeader(HttpResponseMessage response, int expectedTotalRows)
     {
         Assert.True(response.Headers.TryGetValues("X-Pagination", out var values), "X-Pagination header missing");

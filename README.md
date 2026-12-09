@@ -50,6 +50,8 @@ dotnet user-secrets set "ConnectionStrings:OWDDB" "<connection string>"
 | `JWT:Issuer`, `JWT:Audience` | Token issuer and audience (not validated yet; see plan item S6) |
 | `XMLAPI:HOST_URL` | Base URL of the OWD XML API |
 | `XMLAPI:AuthKey` | Key used to derive the per-client XML API authorization |
+| `XMLAPI:PinnedCertificateSha256` | Optional. SHA-256 thumbprint of the XML API host's certificate, accepted even if it is not publicly trusted. Leave unset when the certificate validates normally. |
+| `RateLimiting:Auth:PermitLimit`, `RateLimiting:Auth:WindowSeconds` | Login/refresh attempts allowed per client IP per window (defaults 20 / 60). Over the limit: 429. |
 | `MemCache:SlidingTTL`, `MemCache:AbsoluteTTL` | Cache lifetimes in seconds (defaults 60 / 3600) |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Application Insights connection string (optional locally) |
 
@@ -71,8 +73,9 @@ dotnet test tests/ClientPortal.IntegrationTests
 
 The integration tests start the API in memory with `WebApplicationFactory`. Services that reach SQL Server or the XML API are replaced with fakes, and the user and refresh-token tables use the EF Core in-memory provider. **No database is needed.** They pin down the current HTTP contract: routes, authentication, client isolation, status codes, the error body shape and pagination headers. That way the refactoring can't change behaviour by accident.
 
-- `Characterization/` tests describe how the API behaves **today** and must stay green.
-- `KnownIssues/` tests describe the **intended** behaviour for bugs and security issues listed in the refactoring plan. They are skipped, and the skip reason names the plan item (for example `S2`). Un-skip each test in the PR that fixes the issue.
+- `Characterization/` tests describe how the API behaves and must stay green.
+- `Security/` tests cover the Phase 1 fixes: client isolation, auth hardening (inactive users, rate limiting) and error-body sanitizing.
+- `Unit/` tests cover small helpers without starting the API.
 
 Testing the stored procedures themselves needs a SQL Server schema. That is planned for Phase 7 (database project and Testcontainers).
 
