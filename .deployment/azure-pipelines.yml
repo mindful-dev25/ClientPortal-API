@@ -1,0 +1,49 @@
+trigger:
+  branches:
+    include:
+      - master
+
+pr: none
+
+pool:
+  name: 'MyOwdAgent'
+
+variables:
+  publishDir: '/var/www/api.portal.owd.com'
+
+stages:
+  - stage: BuildAndDeploy
+    jobs:
+      - job: Deploy
+        displayName: 'Build and Deploy App'
+        steps:
+          - checkout: self
+
+          - task: DownloadSecureFile@1
+            inputs:
+              secureFile: 'appsettings.json'
+            displayName: 'Downloading the .appsettings.json file'
+
+          - task: CopyFiles@2
+            inputs:
+              SourceFolder: '$(Agent.TempDirectory)'
+              Contents: 'appsettings.json'
+              TargetFolder: '$(publishDir)'
+              OverWrite: true
+            displayName: 'Copying appsettings.json file'
+
+          - script: dotnet restore
+            displayName: 'Install dependencies'
+
+          - script: dotnet build --configuration Release --no-restore
+            displayName: 'Build app'
+
+          - script: dotnet publish -c Release -o $(publishDir)
+            displayName: 'Publish app'
+
+          - script: |
+              export XDG_RUNTIME_DIR=/run/user/$(id -u)
+              sudo systemctl restart api.portal.service
+            displayName: 'Restart the app'
+            env:
+              DOTNET_CLI_HOME: $(Agent.TempDirectory)
