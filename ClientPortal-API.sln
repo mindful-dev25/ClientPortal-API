@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.4.33213.308
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal-API", "ClientPortal-API.csproj", "{FC4525AF-7C11-4955-A9F1-D490383AB8BA}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.Api", "src\ClientPortal.Api\ClientPortal.Api.csproj", "{FC4525AF-7C11-4955-A9F1-D490383AB8BA}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{9AB3A189-8682-42A7-A5FC-88CE6EED9D33}"
 	ProjectSection(SolutionItems) = preProject
@@ -16,6 +16,18 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C6F0BF77-F97A-4D0E-A885-57AFAAA0DA8D}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.IntegrationTests", "tests\ClientPortal.IntegrationTests\ClientPortal.IntegrationTests.csproj", "{98D8644F-4E93-46F2-8A85-25F112FDAF7D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{930795F8-D437-430A-BF3E-39FC51D1FCDD}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.Domain", "src\ClientPortal.Domain\ClientPortal.Domain.csproj", "{D1F5EBD7-AAD7-4FE8-A8A2-C23E66169BB9}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.Application", "src\ClientPortal.Application\ClientPortal.Application.csproj", "{6D0ED17D-29F1-442E-9C0B-3A5B9D2AFC79}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.Infrastructure", "src\ClientPortal.Infrastructure\ClientPortal.Infrastructure.csproj", "{62E86F07-468E-4C57-A864-9376C90FB1A6}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.UnitTests", "tests\ClientPortal.UnitTests\ClientPortal.UnitTests.csproj", "{2444AC60-0BD0-433E-8D47-80AACE696225}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.ArchitectureTests", "tests\ClientPortal.ArchitectureTests\ClientPortal.ArchitectureTests.csproj", "{9B1423C6-4BAD-4E2D-8913-30190C69C280}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -31,11 +43,37 @@ Global
 		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D1F5EBD7-AAD7-4FE8-A8A2-C23E66169BB9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D1F5EBD7-AAD7-4FE8-A8A2-C23E66169BB9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D1F5EBD7-AAD7-4FE8-A8A2-C23E66169BB9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D1F5EBD7-AAD7-4FE8-A8A2-C23E66169BB9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D0ED17D-29F1-442E-9C0B-3A5B9D2AFC79}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D0ED17D-29F1-442E-9C0B-3A5B9D2AFC79}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D0ED17D-29F1-442E-9C0B-3A5B9D2AFC79}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D0ED17D-29F1-442E-9C0B-3A5B9D2AFC79}.Release|Any CPU.Build.0 = Release|Any CPU
+		{62E86F07-468E-4C57-A864-9376C90FB1A6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{62E86F07-468E-4C57-A864-9376C90FB1A6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{62E86F07-468E-4C57-A864-9376C90FB1A6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{62E86F07-468E-4C57-A864-9376C90FB1A6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2444AC60-0BD0-433E-8D47-80AACE696225}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2444AC60-0BD0-433E-8D47-80AACE696225}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2444AC60-0BD0-433E-8D47-80AACE696225}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2444AC60-0BD0-433E-8D47-80AACE696225}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9B1423C6-4BAD-4E2D-8913-30190C69C280}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B1423C6-4BAD-4E2D-8913-30190C69C280}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B1423C6-4BAD-4E2D-8913-30190C69C280}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B1423C6-4BAD-4E2D-8913-30190C69C280}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{FC4525AF-7C11-4955-A9F1-D490383AB8BA} = {930795F8-D437-430A-BF3E-39FC51D1FCDD}
+		{D1F5EBD7-AAD7-4FE8-A8A2-C23E66169BB9} = {930795F8-D437-430A-BF3E-39FC51D1FCDD}
+		{6D0ED17D-29F1-442E-9C0B-3A5B9D2AFC79} = {930795F8-D437-430A-BF3E-39FC51D1FCDD}
+		{62E86F07-468E-4C57-A864-9376C90FB1A6} = {930795F8-D437-430A-BF3E-39FC51D1FCDD}
+		{2444AC60-0BD0-433E-8D47-80AACE696225} = {C6F0BF77-F97A-4D0E-A885-57AFAAA0DA8D}
+		{9B1423C6-4BAD-4E2D-8913-30190C69C280} = {C6F0BF77-F97A-4D0E-A885-57AFAAA0DA8D}
 		{98D8644F-4E93-46F2-8A85-25F112FDAF7D} = {C6F0BF77-F97A-4D0E-A885-57AFAAA0DA8D}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution

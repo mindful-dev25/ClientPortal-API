@@ -179,11 +179,27 @@ Decisions taken: **no `client_id = 0` exception** (every endpoint serves only th
 - [x] Environment-based `/api` Swagger workaround replaced by the `PublicPathBase` setting (`/api` in the new `appsettings.Production.json`). **Not `UsePathBase`**, as first planned: every route already starts with `/api`, so `UsePathBase("/api")` would strip it from every request and 404 the whole API. If the server's `ASPNETCORE_ENVIRONMENT` is not `Production`, set `PublicPathBase` in the deployed `appsettings.json` instead.
 - _Found:_ `FacilityService` asked AutoMapper to map `FacilityDTO.GetFacilities` to itself, with no map configured. It now returns the deserialized list directly.
 
-### Phase 3 — Split the solution & build the shared blocks · _M_
-- [ ] Create the 4 `src/` projects and the test projects from §3. Move `Program.cs` registration into `AddApplication()`, `AddInfrastructure()` and `AddApi()` extension methods.
-- [ ] Implement the building blocks from §3.1 with unit tests: exception handler + ProblemDetails, `ICurrentUser`, `IStoredProcedureExecutor`, `ICacheService`, options classes, `OwdXmlApiClient`, the grid pipeline, and the pagination filter.
-- [ ] Add architecture tests that enforce the dependency rule.
-- [ ] Delete dead code: `AuthService`, `IAuthService`, `ServiceResponse<T>`, `CacheUtility`, `ResponseUtility`, `DbUtility`.
+### Phase 3 — Split the solution & build the shared blocks · _M_ · **done, pending a green CI run**
+- [x] The 4 `src/` projects and 3 test projects from §3. The API moved to `src/ClientPortal.Api` with `git mv` (history kept). Its assembly is still named **`ClientPortal-API`**, so the deploy path and the systemd unit (`ClientPortal-API.dll`) do not change; only the publish command's project path did (pipeline and Dockerfile updated). `Program.cs` is now ~15 lines: `AddApplication()`, `AddInfrastructure()`, `AddLegacyFeatures()`, `AddApi()` and `UseApi()`.
+- [x] Building blocks from §3.1, each with unit tests (`tests/ClientPortal.UnitTests`):
+  - **Exceptions** (`Application/Common/Exceptions`): `NotFoundException` 404, `RequestValidationException` 400, `ForbiddenException` 403, `ConflictException` 409, `ExternalServiceException` 502, all deriving from `AppException`. **`ApiExceptionHandler`** (`IExceptionHandler`) maps them, returns their message, and hides everything else behind a generic 500 with a trace id. `[ErrorCode("ASN_GET")]` keeps a v1 per-action error code when an action stops catching. It runs in every environment; in Development the details include the exception, which replaces the developer exception page.
+  - **`ICurrentUser`** (`HttpContextCurrentUser`) and `EnsureCanAccessClient` (403). Claim names live in `ClaimNames`; `JWTService` and `ClaimsPrincipalExtensions` use them.
+  - **`IStoredProcedureExecutor`**: one connection per call, cancellation, the standard `@O_*` error outputs added and turned into `NotFoundException` / `StoredProcedureException`, `FOR JSON` chunks joined and deserialized (case-sensitive, as v1). `SqlParameters` leaves out nulls like `DbUtility`, and `AddPaging` adds the grid procedures' paging and sort parameters.
+  - **`ICacheService`** on .NET's **HybridCache**: no stampedes, and invalidation by per-client tags (`CacheTags`) instead of hand-kept key lists.
+  - **Options** (`JwtOptions`, `XmlApiOptions`, `DatabaseOptions`, `CacheOptions`) bound to the existing configuration keys and **validated at startup** (`ValidateDataAnnotations` + `ValidateOnStart`). The Phase 2 JWT key check is now `JwtOptions` validation.
+  - **`IOwdXmlApiClient`**: builds the `OWD_API_REQUEST` envelope byte-for-byte like the v1 services (tested against their code), turns `results="ERROR"` into typed exceptions and transport failures into 502. It uses the standard resilience handler with **retries off for POST** (every XML call can change data), plus timeouts and a circuit breaker.
+  - **Grid pipeline**: `PageRequest` (page ≥ 1, page size 1–100), `SortWhitelist` (exact field names, `asc`/`desc`), `GridQuery<TFilter>`, `PagedResult<T>`, and the **`[Paginated]`** result filter, which writes `X-Pagination` exactly like v1 and returns the items.
+- [x] Architecture tests (`tests/ClientPortal.ArchitectureTests`): Domain references nothing in the solution and no web/data framework; Application references neither Infrastructure nor the API nor ASP.NET Core/EF/SqlClient; Infrastructure does not reference the API; types live under their assembly's namespace; Application exceptions derive from `AppException`.
+- [x] Dead code deleted: `AuthService`, `IAuthService`, `ServiceResponse<T>` (`CacheUtility` went in Phase 1). `IXMLOrderService.cs` under Inventory, which declared `IXmlInventoryService`, is renamed to match.
+- Deviations from the original plan:
+  - Error bodies keep the **v1 shape** (`errorResponses[]`), not ProblemDetails: switching is a contract change for the frontend (§6 question 4), so it moves to Phase 6 with v2. The handler is the one place to change.
+  - The validation exception is **`RequestValidationException`**, not `ValidationException`, to avoid clashing with `System.ComponentModel.DataAnnotations.ValidationException`.
+  - Architecture tests read the compiled assemblies' references with reflection instead of using NetArchTest (unmaintained since 2021); no extra package.
+  - **`ResponseUtility` and `DbUtility` stay** until Phase 4: every v1 service and controller still uses them. They go with the last feature that does. So do `ServerErrorSanitizingFilter`, the v1 `NotFoundException`/`KnownErrors` and `CacheInvalidation`.
+  - `DataContext`, its entities and the migrations stay in the API project until the features that use them move (Phase 4); moving them now would only shuffle namespaces.
+  - HybridCache has **no sliding expiration**: new code caches for `MemCache:AbsoluteTTL`. v1 services keep `IMemoryCache` with both lifetimes.
+  - _Found:_ v1 grids disagree on empty pages: the orders grid returns 204, the ASN and inventory grids 200 with `[]`. `[Paginated(NoContentWhenEmpty = true)]` keeps each contract; align them in v2.
+  - _Found:_ in Phase 2, `Unit/` tests lived in the integration test project; they moved to `ClientPortal.UnitTests` (`Legacy/`, `Mapping/`).
 
 ### Phase 4 — Migrate feature by feature (one PR each, smallest first) · _L_
 Order: **Facilities → ShipMethods → Widgets → Dashboard → Inventory → Orders → ASN → Auth**.

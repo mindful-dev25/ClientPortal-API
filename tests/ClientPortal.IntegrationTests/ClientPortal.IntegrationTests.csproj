@@ -9,7 +9,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AutoMapper" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -25,18 +24,8 @@
     </PackageReference>
   </ItemGroup>
 
-  <!--
-    AutoMapper 12 is only the reference implementation in Unit/MappingEquivalenceTests (never shipped).
-    Its denial-of-service advisories (recursion on untrusted object graphs) do not apply to fixed test data.
-  -->
   <ItemGroup>
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-rvv3-g6hj-g44x" />
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gpwp-5797-mjff" />
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-6vhm-j9h7-f9gh" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\ClientPortal-API.csproj" />
+    <ProjectReference Include="..\..\src\ClientPortal.Api\ClientPortal.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -102,8 +102,9 @@ stages:
               OverWrite: true
             displayName: 'Copying appsettings.json file'
 
-          # Publish the API project only (publishing the solution would also copy the test project).
-          - script: dotnet publish ClientPortal-API.csproj --configuration $(buildConfiguration) --output $(publishDir)
+          # Publish the API project only (publishing the solution would also copy the test projects).
+          # It still produces ClientPortal-API.dll, which the systemd unit runs.
+          - script: dotnet publish src/ClientPortal.Api/ClientPortal.Api.csproj --configuration $(buildConfiguration) --output $(publishDir)
             displayName: 'Publish app'
 
           - script: |
