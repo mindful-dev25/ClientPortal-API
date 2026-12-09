@@ -1,5 +1,6 @@
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.Services.v1;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -18,6 +19,9 @@ using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.Utility.v1;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using OpenTelemetry.Logs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -75,8 +79,26 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Add AppInsights
-builder.Services.AddApplicationInsightsTelemetry(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]);
+// Telemetry: Azure Monitor OpenTelemetry distro (replaces the classic Application Insights SDK).
+// Requests, dependencies (SQL, HTTP) and logs go to the same Application Insights resource as before.
+var appInsightsConnectionString = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
+if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
+{
+    builder.Services.AddOpenTelemetry().UseAzureMonitor(options => options.ConnectionString = appInsightsConnectionString);
+
+    // The old Application Insights logger sent Warning and above only. Keep that (and the ingestion cost)
+    // unless Logging:OpenTelemetry:LogLevel:Default is set.
+    if (builder.Configuration["Logging:OpenTelemetry:LogLevel:Default"] is null)
+    {
+        builder.Logging.AddFilter<OpenTelemetryLoggerProvider>(null, LogLevel.Warning);
+    }
+}
+
+// Health: /health (process is up) and /health/ready (SQL Server and the XML API are reachable).
+builder.Services.AddXmlApiClient<XmlApiHealthCheck, XmlApiHealthCheck>(TimeSpan.FromSeconds(10));
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<DataContext>("sql", tags: new[] { HealthTags.Ready })
+    .AddCheck<XmlApiHealthCheck>("xml-api", tags: new[] { HealthTags.Ready });
 
 builder.Services.AddLogging();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -114,14 +136,13 @@ builder.Services.AddSwaggerGen(option =>
 });
 
 
-builder.Services.AddAutoMapper(typeof(Program).Assembly);
-
 builder.Services.AddAuthentication()
                 .AddJwtBearer(o =>
                 {
                     try
                     {
-                        var Key = Encoding.UTF8.GetBytes(builder.Configuration["JWT:Key"]);
+                        var Key = Encoding.UTF8.GetBytes(builder.Configuration["JWT:Key"] ?? string.Empty);
+
                         o.SaveToken = true;
                         o.TokenValidationParameters = new TokenValidationParameters
                         {
@@ -141,12 +162,26 @@ builder.Services.AddAuthentication()
                 });
 
 
+// Microsoft.IdentityModel 7+ rejects HMAC-SHA256 keys shorter than 256 bits (IDX10720) on every sign and
+// validate. Check when the app starts, so a short key stops the deploy with a clear message.
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Validate(
+        o => o.TokenValidationParameters.IssuerSigningKey is SymmetricSecurityKey { KeySize: >= 256 },
+        "JWT:Key must be at least 32 bytes (256 bits) long.")
+    .ValidateOnStart();
+
 // In-Memory Caching
 builder.Services.AddMemoryCache();
 
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+
+// Prefix the reverse proxy puts in front of the API's own routes (nginx serves /api/... and strips it, so
+// public URLs look like /api/api/v1/...). Only Swagger needs it, to build public URLs. Replaces the
+// hard-coded "/api" that applied whenever the environment was not Development. UsePathBase is not used:
+// every route already starts with /api, so it would strip that from every request.
+var publicPathBase = app.Configuration["PublicPathBase"]?.TrimEnd('/') ?? string.Empty;
 
 // Developer exception page only in Development; elsewhere a generic error body (plan S4).
 if (app.Environment.IsDevelopment())
@@ -177,35 +212,28 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 
-// Configure the HTTP request pipeline.
-
-// Changing the basepath of the api to include /api/api until nginx issues are resolved
-var isDev = builder.Configuration["ASPNETCORE_ENVIRONMENT"] == "Development";
-
-if (isDev)
+// Swagger. With a public path base, the document's server URL and the UI's document URL include it,
+// so "Try it out" works through the proxy.
+app.UseSwagger(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-else
-{
-    var basePath = "/api";
-
-    app.UseSwagger(c =>
+    if (publicPathBase.Length > 0)
     {
         c.PreSerializeFilters.Add((swaggerDoc, httpReq) =>
         {
-            swaggerDoc.Servers = new List<OpenApiServer> { new OpenApiServer { Url = $"{httpReq.Scheme}://{httpReq.Host.Value}{basePath}" } };
+            swaggerDoc.Servers = new List<OpenApiServer> { new OpenApiServer { Url = $"{httpReq.Scheme}://{httpReq.Host.Value}{publicPathBase}" } };
         });
-    });
+    }
+});
 
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/api/swagger/v1/swagger.json", "ClientPortal API");
-    });
-}
+app.UseSwaggerUI(c =>
+{
+    c.SwaggerEndpoint($"{publicPathBase}/swagger/v1/swagger.json", "ClientPortal API");
+});
 
 app.UseAuthorization();
+
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(HealthTags.Ready) }).AllowAnonymous();
 
 app.MapControllers();
 

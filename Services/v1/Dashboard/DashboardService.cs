@@ -1,5 +1,4 @@
 ﻿using ClientPortal_API.Utility.v1;
-using AutoMapper;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1;
 using ClientPortal_API.Operations.v1;
@@ -14,7 +13,6 @@ namespace ClientPortal_API.Services.v1
 {
     public class DashboardService : IDashboardService
     {
-        private readonly IMapper _mapper;
         private readonly IWidgetService _widgetService;
         private readonly ILogger<DashboardService> _log;
         private readonly IConfiguration _config;
@@ -25,9 +23,8 @@ namespace ClientPortal_API.Services.v1
         private int _absoluteCacheTTL = 3600;
 
 
-        public DashboardService(IMapper mapper, IWidgetService widgetService, ILogger<DashboardService> log, IConfiguration config, IMemoryCache cache)
+        public DashboardService(IWidgetService widgetService, ILogger<DashboardService> log, IConfiguration config, IMemoryCache cache)
         {
-            _mapper = mapper;
             _widgetService = widgetService;
             _config = config;
             _cache = cache;

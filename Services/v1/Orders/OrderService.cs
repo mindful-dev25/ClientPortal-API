@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+﻿using ClientPortal_API.Mappings.v1;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1.Order;
 using Microsoft.Data.SqlClient;
@@ -19,14 +19,12 @@ namespace ClientPortal_API.Services.v1.Orders
 {
     public class OrderService : IOrderService
     {
-        private readonly IMapper _mapper;
         private readonly IConfiguration _config;
         private readonly ILogger<IOrderService> _log;
 
         private readonly DataContext _context;
-        public OrderService(IMapper mapper, DataContext context, IConfiguration config, ILogger<IOrderService> log)
+        public OrderService(DataContext context, IConfiguration config, ILogger<IOrderService> log)
         {
-            _mapper = mapper;
             _context = context;
             _config = config;
             _log = log;
@@ -79,7 +77,7 @@ namespace ClientPortal_API.Services.v1.Orders
                     }
 
                     var orderSchema = JsonSerializer.Deserialize<OrderSchema.Order>(sbResult.ToString());
-                    var orderDTO = _mapper.Map<OrderDTO.GetOrder>(orderSchema);
+                    var orderDTO = orderSchema.ToDto();
                     
                     orderDTO.AuthCode = Blowfish.EncryptData(orderDTO.OrderId + "/" + orderDTO.ClientId + "/" + orderDTO.OrderId, _config["XMLAPI:AuthKey"]);
                     orderDTO.AuthCodeExcelFile = Blowfish.EncryptData("" + orderDTO.OrderId + "/" + orderDTO.ClientId + "/" + orderDTO.OwdReference, _config["XMLAPI:AuthKey"]);
@@ -220,7 +218,7 @@ namespace ClientPortal_API.Services.v1.Orders
                 }
 
                 var updateOrderSchema = JsonSerializer.Deserialize<UpdateOrderSchema.UpdateOrder>(sbResult.ToString());
-                var updateOrderDTO = _mapper.Map<UpdateOrderDTO.UpdateOrderResponse>(updateOrderSchema);
+                var updateOrderDTO = updateOrderSchema.ToDto();
 
                 return updateOrderDTO;
             }
@@ -740,7 +738,7 @@ namespace ClientPortal_API.Services.v1.Orders
                 }
 
                 var orderSchema = JsonSerializer.Deserialize<OrderSchema.Order>(sbResult.ToString());
-                return _mapper.Map<OrderDTO.GetOrder>(orderSchema);
+                return orderSchema.ToDto();
             }
             catch (Exception ex)
             {

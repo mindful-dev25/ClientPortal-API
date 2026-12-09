@@ -3,7 +3,6 @@ using ClientPortal_API.Schemas.v1;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using AutoMapper;
 using ClientPortal_API.Data.v1;
 using Microsoft.EntityFrameworkCore;
 using ClientPortal_API.DTOs.v1;
@@ -13,12 +12,10 @@ namespace ClientPortal_API.Services.v1
     public class AuthService : IAuthService
     {
         private readonly IConfiguration _config;
-        private readonly IMapper _mapper;
         private readonly DataContext _context;
 
-        public AuthService(IConfiguration config, IMapper mapper, DataContext context, IJWTService jWTService, IUserService userService)
+        public AuthService(IConfiguration config, DataContext context, IJWTService jWTService, IUserService userService)
         {
-            _mapper = mapper;
             _context = context;
             _config = config;
         }

@@ -3,18 +3,15 @@ using ClientPortal_API.Utility.v1;
 using System.Text.Json;
 using ClientPortal_API.DTOs.v1.Facility;
 using Microsoft.Data.SqlClient;
-using AutoMapper;
 
 namespace ClientPortal_API.Services.v1.Facility
 {
 	public class FacilityService : IFacilityService
     {
-        private readonly IMapper _mapper;
         private readonly IConfiguration _config;
 
-        public FacilityService(IMapper mapper, IConfiguration config)
+        public FacilityService(IConfiguration config)
 		{
-            _mapper = mapper;
             _config = config;
 		}
 
@@ -34,7 +31,7 @@ namespace ClientPortal_API.Services.v1.Facility
                 if (resultRows > 0)
                 {
                     var shipMethodListSchema = JsonSerializer.Deserialize<List<FacilityDTO.GetFacilities>>(DbUtility.getStringFromDataTable(dtResult));
-                    return _mapper.Map<List<FacilityDTO.GetFacilities>>(shipMethodListSchema);
+                    return shipMethodListSchema ?? new List<FacilityDTO.GetFacilities>();
                 }
 
                 return new List<FacilityDTO.GetFacilities>();

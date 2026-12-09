@@ -33,6 +33,14 @@ stages:
         steps:
           - checkout: self
 
+          # Install the SDK that global.json asks for into the agent's tool cache, so the build does
+          # not depend on which SDK happens to be installed on the agent machine.
+          - task: UseDotNet@2
+            displayName: 'Use .NET SDK from global.json'
+            inputs:
+              packageType: 'sdk'
+              useGlobalJson: true
+
           - script: dotnet restore ClientPortal-API.sln
             displayName: 'Restore'
 
@@ -65,6 +73,21 @@ stages:
         displayName: 'Publish and restart'
         steps:
           - checkout: self
+
+          # The service runs on this machine with the system-wide runtime, so check it before replacing
+          # the deployed files: deploying a .NET 10 build to a server without the runtime takes the API down.
+          - script: |
+              if ! dotnet --list-runtimes | grep -q '^Microsoft.AspNetCore.App 10\.'; then
+                echo "##vso[task.logissue type=error]The ASP.NET Core 10 runtime is not installed on this server. Install it before deploying."
+                exit 1
+              fi
+            displayName: 'Check the server has the ASP.NET Core 10 runtime'
+
+          - task: UseDotNet@2
+            displayName: 'Use .NET SDK from global.json'
+            inputs:
+              packageType: 'sdk'
+              useGlobalJson: true
 
           - task: DownloadSecureFile@1
             inputs:

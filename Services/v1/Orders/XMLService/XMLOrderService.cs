@@ -1,4 +1,3 @@
-using AutoMapper;
 using ClientPortal_API.Utility.v1;
 using ClientPortal_API.DTOs.v1.Order;
 using System.Text;
@@ -10,7 +9,6 @@ namespace ClientPortal_API.Services.v1.Orders.XMLService
     public class XmlOrderService : IXmlOrderService
     {
         
-        private readonly IMapper _mapper;
         private readonly ILogger<IXmlOrderService> _log;
         private readonly HttpClient _httpClient;
         private readonly string _version = "2.9";
@@ -18,10 +16,9 @@ namespace ClientPortal_API.Services.v1.Orders.XMLService
 
         
         /// <param name="httpClient">Configured by XmlApiHttpClient.AddXmlApiClient (base address, timeout, TLS).</param>
-        public XmlOrderService(HttpClient httpClient, IMapper mapper, IConfiguration config, ILogger<IXmlOrderService> logger)
+        public XmlOrderService(HttpClient httpClient, IConfiguration config, ILogger<IXmlOrderService> logger)
         {
             _httpClient = httpClient;
-            _mapper = mapper;
             _log = logger;
             _config = config;
         }

@@ -1,5 +1,5 @@
-﻿using ClientPortal_API.Utility.v1;
-using AutoMapper;
+﻿using ClientPortal_API.Mappings.v1;
+using ClientPortal_API.Utility.v1;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.DTOs.v1;
@@ -11,7 +11,6 @@ namespace ClientPortal_API.Services.v1
 {
     public class WidgetService : IWidgetService
     {
-        private readonly IMapper _mapper;
         private readonly IConfiguration _config;
         private readonly ILogger<WidgetService> _log;
         private IMemoryCache _cache;
@@ -22,9 +21,8 @@ namespace ClientPortal_API.Services.v1
         private MemoryCacheEntryOptions _cacheEntryOptions;
 
         private readonly DataContext _context;
-        public WidgetService(IMapper mapper, DataContext context, IConfiguration config, IMemoryCache cache, ILogger<WidgetService> log)
+        public WidgetService(DataContext context, IConfiguration config, IMemoryCache cache, ILogger<WidgetService> log)
         {
-            _mapper = mapper;
             _context = context;
             _cache = cache;
             _config = config;
@@ -380,7 +378,7 @@ namespace ClientPortal_API.Services.v1
 
                     if (promisesMetWidgetData != null)
                     {
-                        promisesMetDTO = _mapper.Map<WidgetDTO.GetPromisesMet>(promisesMetWidgetData);
+                        promisesMetDTO = promisesMetWidgetData.ToDto();
                         _cache.Set(serviceCacheKey, promisesMetDTO, _cacheEntryOptions);
                     }
                 }
@@ -461,7 +459,7 @@ namespace ClientPortal_API.Services.v1
 
                     if (receivesWidgetData != null)
                     {
-                        receivesWidgetDTO = _mapper.Map<WidgetDTO.GetReceives>(receivesWidgetData);
+                        receivesWidgetDTO = receivesWidgetData.ToDto();
                         _cache.Set(serviceCacheKey, receivesWidgetDTO, _cacheEntryOptions);
                     }
                 }
@@ -573,7 +571,7 @@ namespace ClientPortal_API.Services.v1
 
                 if (averageReturnsWidgetData != null)
                 {
-                    averageReturnsDTO = _mapper.Map<WidgetDTO.GetAverageReturns>(averageReturnsWidgetData);
+                    averageReturnsDTO = averageReturnsWidgetData.ToDto();
                 }
 
                 return averageReturnsDTO;
@@ -600,7 +598,7 @@ namespace ClientPortal_API.Services.v1
 
                 if (averageUnitsReturnedWidgetData != null)
                 {
-                    averageUnitsReturnedDTO = _mapper.Map<WidgetDTO.GetAverageUnitsReturned>(averageUnitsReturnedWidgetData);
+                    averageUnitsReturnedDTO = averageUnitsReturnedWidgetData.ToDto();
                 }
 
                 return averageUnitsReturnedDTO;
@@ -669,7 +667,7 @@ namespace ClientPortal_API.Services.v1
 
                 if (topReturnedItemsWidgetData != null)
                 {
-                    topReturnedItemsDTO = _mapper.Map<List<WidgetDTO.GetTopReturnedItems>>(topReturnedItemsWidgetData);
+                    topReturnedItemsDTO = topReturnedItemsWidgetData.Select(item => item.ToDto()).ToList();
                 }
 
                 return topReturnedItemsDTO;

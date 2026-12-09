@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+﻿using ClientPortal_API.Mappings.v1;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1.Order;
 using Microsoft.Data.SqlClient;
@@ -14,15 +14,13 @@ namespace ClientPortal_API.Services.v1.Inventory
 {
     public class InventoryService : IInventoryService
     {
-        private readonly IMapper _mapper;
         private readonly IConfiguration _config;
         private readonly ILogger<IInventoryService> _log;
 
         private readonly DataContext _context;
 
-        public InventoryService(IMapper mapper, DataContext context, IConfiguration config, ILogger<IInventoryService> log)
+        public InventoryService(DataContext context, IConfiguration config, ILogger<IInventoryService> log)
         {
-            _mapper = mapper;
             _context = context;
             _config = config;
             _log = log;
@@ -88,7 +86,7 @@ namespace ClientPortal_API.Services.v1.Inventory
                     }
 
                     var inventorySchema = JsonSerializer.Deserialize<InventorySchema.Inventory>(sbResult.ToString());
-                    var inventoryDTO = _mapper.Map<InventoryDTO.GetInventory>(inventorySchema);
+                    var inventoryDTO = inventorySchema.ToDto();
                     return inventoryDTO;
                 }
                 else

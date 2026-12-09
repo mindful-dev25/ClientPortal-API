@@ -169,11 +169,15 @@ Decisions taken: **no `client_id = 0` exception** (every endpoint serves only th
 - [x] **B9** Services throw `NotFoundException` (via `KnownErrors`) for "does not exist / not found" from procedures and the XML API; controllers map the exception type to 404, not the message text.
 - [ ] Plan **S1 / S5 / S6**, which need decisions (see §6) and are delivered in Phase 5.
 
-### Phase 2 — Platform upgrade · _S–M_
-- [ ] .NET 7 → **.NET 10 (LTS)**: update the SDK, Docker images (non-root `aspnet:10.0`), and packages (EF Core 10, JwtBearer 10).
-- [ ] Replace AutoMapper with Mapperly (or pin a licence-free version as a short-term step).
-- [ ] Classic App Insights SDK → **Azure Monitor OpenTelemetry distro**. Add `/health` and `/health/ready` (SQL + XML API checks).
-- [ ] Remove the `/api/api` workaround: use `UsePathBase` from config instead of branching on `ASPNETCORE_ENVIRONMENT`.
+### Phase 2 — Platform upgrade · _S–M_ · **done, pending a green CI run and the server runtime install**
+- [x] .NET 7 → **.NET 10 (LTS)** for the API and tests; SDK pinned in `global.json`. Packages: EF Core 10.0.16, JwtBearer 10.0.16, Mvc.Testing 10.0.16, NSubstitute 5.3. Swashbuckle 6.4 → **9.0.6**, which keeps the Microsoft.OpenApi 1.x model (10.x moves to OpenApi 2.x; do it with Phase 6). The unused `Microsoft.AspNetCore.OpenApi` package is removed. Docker: `aspnet:10.0`, non-root, port 8080.
+  - Pipeline: both stages install the SDK with `UseDotNet@2` from `global.json`. The deploy stage first checks that the server has the **ASP.NET Core 10 runtime** and stops if not (the service runs on the system-wide runtime). **Install it on the server before the first deploy.**
+  - Microsoft.IdentityModel 8 rejects HMAC keys shorter than 256 bits, so `JWT:Key` is checked at startup (at least 32 bytes). **Check the production key length before deploying.**
+- [x] AutoMapper 12 had three unfixed high-severity advisories (fixed only in the commercial v15+), so it is **replaced by explicit mapping methods** (`Mappings/v1/SchemaMappings.cs`) rather than Mapperly: only 19 of the 36 configured maps were used, two needed conversions (`int` → `bool`, `string` → `int`), and AutoMapper's null-list-to-empty-list rule had to be kept. `Unit/MappingEquivalenceTests` runs AutoMapper (test project only) beside the new methods and requires identical JSON. The unused maps and the identity maps for facilities and ship methods were dropped.
+- [x] Classic Application Insights SDK → **Azure Monitor OpenTelemetry distro** (`Azure.Monitor.OpenTelemetry.AspNetCore`), on only when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set. Logs sent to Application Insights stay at Warning and above, as with the old logger, unless `Logging:OpenTelemetry:LogLevel:Default` says otherwise. **Watch ingestion and sampling for a week after deploy**: the distro's defaults differ from the old SDK's adaptive sampling.
+- [x] `/health` (liveness) and `/health/ready` (SQL via `AddDbContextCheck`, XML API reachability via `XmlApiHealthCheck`), both anonymous, with no details in the body.
+- [x] Environment-based `/api` Swagger workaround replaced by the `PublicPathBase` setting (`/api` in the new `appsettings.Production.json`). **Not `UsePathBase`**, as first planned: every route already starts with `/api`, so `UsePathBase("/api")` would strip it from every request and 404 the whole API. If the server's `ASPNETCORE_ENVIRONMENT` is not `Production`, set `PublicPathBase` in the deployed `appsettings.json` instead.
+- _Found:_ `FacilityService` asked AutoMapper to map `FacilityDTO.GetFacilities` to itself, with no map configured. It now returns the deserialized list directly.
 
 ### Phase 3 — Split the solution & build the shared blocks · _M_
 - [ ] Create the 4 `src/` projects and the test projects from §3. Move `Program.cs` registration into `AddApplication()`, `AddInfrastructure()` and `AddApi()` extension methods.

@@ -1,5 +1,4 @@
-﻿using AutoMapper;
-using ClientPortal_API.Data.v1;
+﻿using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1.ShipMethodList;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
@@ -12,14 +11,12 @@ namespace ClientPortal_API.Services.v1.ShipMethodList
 {
     public class ShipMethodListService : IShipMethodListService
     {
-        private readonly IMapper _mapper;
         private readonly IConfiguration _config;
         private readonly ILogger<IShipMethodListService> _log;
 
         private readonly DataContext _context;
-        public ShipMethodListService(IMapper mapper, DataContext context, IConfiguration config, ILogger<IShipMethodListService> log)
+        public ShipMethodListService(DataContext context, IConfiguration config, ILogger<IShipMethodListService> log)
         {
-            _mapper = mapper;
             _context = context;
             _config = config;
             _log = log;
@@ -63,7 +60,7 @@ namespace ClientPortal_API.Services.v1.ShipMethodList
                     }
 
                     var shipMethodListSchema = JsonSerializer.Deserialize<List<ShipMethodListDTO.GetShipMethodList>>(sbResult.ToString());
-                    var shipMethodListDTO = _mapper.Map<List<ShipMethodListDTO.GetShipMethodList>>(shipMethodListSchema);
+                    var shipMethodListDTO = shipMethodListSchema ?? new List<ShipMethodListDTO.GetShipMethodList>();
                     return shipMethodListDTO;
                 }
                 else

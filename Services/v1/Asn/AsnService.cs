@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+﻿using ClientPortal_API.Mappings.v1;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1.Asn;
 using Microsoft.Data.SqlClient;
@@ -14,16 +14,14 @@ namespace ClientPortal_API.Services.v1.Asn
 {
     public class AsnService : IAsnService
     {
-        private readonly IMapper _mapper;
         private readonly IConfiguration _config;
         private readonly ILogger<IAsnService> _log;
         private readonly IMemoryCache _cache;
         private readonly ICacheInvalidator _cacheInvalidator;
 
         private readonly DataContext _context;
-        public AsnService(IMapper mapper, DataContext context, IConfiguration config, ILogger<IAsnService> log, IMemoryCache cache, ICacheInvalidator cacheInvalidator)
+        public AsnService(DataContext context, IConfiguration config, ILogger<IAsnService> log, IMemoryCache cache, ICacheInvalidator cacheInvalidator)
         {
-            _mapper = mapper;
             _context = context;
             _config = config;
             _log = log;
@@ -57,7 +55,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 if (resultRows > 0)
                 {
                     var schema = JsonSerializer.Deserialize<AsnSchema.Asn>(DbUtility.getStringFromDataTable(dtResult));
-                    return _mapper.Map<AsnDTO.GetAsn>(schema);
+                    return schema.ToDto();
                 }
             }
 
@@ -182,7 +180,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 }
 
                 var schema = JsonSerializer.Deserialize<AsnSchema.Asn>(sbResult.ToString());
-                return _mapper.Map<AsnDTO.GetAsn>(schema);
+                return schema.ToDto();
 
             }
             catch (Exception ex)
@@ -289,7 +287,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 }
 
                 var schema = JsonSerializer.Deserialize<AsnSchema.AsnItem>(sbResult.ToString());
-                return _mapper.Map<AsnDTO.AsnItem>(schema);
+                return schema.ToDto();
             }
             catch (Exception ex)
             {
@@ -562,7 +560,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 }
 
                 var schema = JsonSerializer.Deserialize<AsnSchema.Asn>(sbResult.ToString());
-                return _mapper.Map<AsnDTO.GetAsn>(schema);
+                return schema.ToDto();
 
             }
             catch (Exception ex)
