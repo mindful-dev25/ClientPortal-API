@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+**/TestResults/
+tests/
+docs/
+.git/
+.deployment/
+**/*.user
+**/.DS_Store

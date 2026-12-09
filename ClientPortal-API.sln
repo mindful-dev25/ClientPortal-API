@@ -8,7 +8,14 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{9AB3A189-8682-42A7-A5FC-88CE6EED9D33}"
 	ProjectSection(SolutionItems) = preProject
 		.editorconfig = .editorconfig
+		Directory.Build.props = Directory.Build.props
+		Directory.Packages.props = Directory.Packages.props
+		README.md = README.md
 	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C6F0BF77-F97A-4D0E-A885-57AFAAA0DA8D}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ClientPortal.IntegrationTests", "tests\ClientPortal.IntegrationTests\ClientPortal.IntegrationTests.csproj", "{98D8644F-4E93-46F2-8A85-25F112FDAF7D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -20,9 +27,16 @@ Global
 		{FC4525AF-7C11-4955-A9F1-D490383AB8BA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FC4525AF-7C11-4955-A9F1-D490383AB8BA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FC4525AF-7C11-4955-A9F1-D490383AB8BA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{98D8644F-4E93-46F2-8A85-25F112FDAF7D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{98D8644F-4E93-46F2-8A85-25F112FDAF7D} = {C6F0BF77-F97A-4D0E-A885-57AFAAA0DA8D}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {DBC1BA2A-634D-4B06-8733-F4BD7650C353}

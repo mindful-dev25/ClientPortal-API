@@ -7,7 +7,7 @@ EXPOSE 443
 
 FROM mcr.microsoft.com/dotnet/sdk:7.0 AS build
 WORKDIR /src
-COPY ["ClientPortal-API.csproj", "."]
+COPY ["ClientPortal-API.csproj", "Directory.Build.props", "Directory.Packages.props", "./"]
 RUN dotnet restore "./ClientPortal-API.csproj"
 COPY . .
 WORKDIR "/src/."

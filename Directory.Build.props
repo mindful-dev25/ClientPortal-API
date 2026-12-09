@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Shared build settings for every project in the repository.
+    Individual projects can override these. Warnings are not errors yet; that is turned on
+    per project as it is refactored (docs/REFACTORING_PLAN.md, Phase 3).
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <Deterministic>true</Deterministic>
+    <!-- Reproducible builds on Azure Pipelines -->
+    <ContinuousIntegrationBuild Condition="'$(TF_BUILD)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+</Project>

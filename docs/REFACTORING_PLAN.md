@@ -34,13 +34,14 @@ There are **no tests**, the README is empty, and the git history is a single "In
 | # | Issue | Where |
 |---|---|---|
 | S1 | **Passwords are compared in plain text.** `owd_users.password` is matched with `Equals`, so passwords are stored unhashed. | `Services/v1/Auth/UserService.cs` `IsValidUser` |
-| S2 | **Missing tenant (client) isolation, i.e. IDOR.** The ownership check is **commented out** in the Orders and ASN grids. There is no ownership check on `GET /orders/{id}`, `unpost`, `unhold`, `hold`, `void`, `DeactivateInventoryById`, `DeleteAsnItems`, `BulkImportAsnItems`, or on `UpdateInventorySku` (beyond the legacy key). Any logged-in client can read or change another client's data. | `OrdersGridOperations.cs:50-53`, `AsnGridOperations.cs:39-42`, `OrderOperations.cs`, `InventoryOperations.cs`, `AsnOperations.cs:1006-1045` |
+| S2 | **Missing tenant (client) isolation, i.e. IDOR.** The ownership check is **commented out** in the Orders and ASN grids. There is no ownership check on `GET /orders/{id}`, `unpost`, `unhold`, `hold`, `void`, `DeactivateInventoryById`, `DeleteAsnItems`, `BulkImportAsnItems`, or on `UpdateInventorySku` (beyond the legacy key). `PUT /orders/{id}/line-items` returns whichever order the request **body** names, unchecked. Any logged-in client can read or change another client's data. | `OrdersGridOperations.cs:50-53`, `AsnGridOperations.cs:39-42`, `OrderOperations.cs`, `InventoryOperations.cs`, `AsnOperations.cs:1006-1045` |
 | S3 | **TLS certificate validation is disabled** (`DangerousAcceptAnyServerCertificateValidator`) on calls to the XML API, which carry client auth codes. | `XMLOrderService.cs:24`, `XMLInventoryService.cs:20` |
 | S4 | **`UseDeveloperExceptionPage()` runs in every environment**, and every error response echoes `ex.Message` / `InnerException.Message` (SQL errors included) to the caller. | `Program.cs`, all controllers |
 | S5 | **Legacy API credential is inside the JWT.** `wms_api_key` is a claim, and JWT payloads are only base64, not encrypted. Anyone holding a token can also call the XML API directly. Hold and void also accept an `AuthCode` from the request body. | `JWTService.cs`, `OrderOperations.cs` |
 | S6 | **Refresh tokens never expire**, are stored in plain text, and old ones are not revoked on login. JWT issuer and audience are not validated. Access tokens live for 6 hours. | `JWTService.cs`, `UserRefreshTokens.cs`, `Program.cs` |
 | S7 | `unhold` takes the `creator` (audit user) from the **route** (`/{orderId}/{creator}/unhold`), so callers can spoof the audit trail. | `OrderOperations.cs:210` |
 | S8 | No rate limiting on `/auth`, so passwords can be brute-forced. | `AuthOperations.cs` |
+| S9 | **Inactive users can log in.** `IsValidUser` never checks `owd_users.is_active`. _(Found while writing the Phase 0 tests.)_ | `UserService.cs` |
 
 ### 2.2 Correctness bugs found while reading
 
@@ -142,17 +143,20 @@ ClientPortal.sln
 
 Each phase is a set of small, reviewable PRs. The service keeps running and the frontend keeps working throughout (strangler approach). Nothing breaks the public contract until Phase 6, and only behind a new API version.
 
-### Phase 0 — Safety net & housekeeping · _S_
-- [ ] Create `main` from the current state and protect it. Switch the pipeline from "deploy on push to master" to **PR validation (build + test) → deploy from main**.
-- [ ] Remove committed junk: `.DS_Store`, `__azurite_db_table__.json`, `*.csproj.user`. Fill in the README (setup, config keys, run, test).
-- [ ] Add `tests/ClientPortal.IntegrationTests` with `WebApplicationFactory`, plus **characterization tests** that record the current JSON responses of every endpoint against a test database (Testcontainers SQL Server seeded from the procs/views). These tests guard against regressions during the rest of the refactor.
-- [ ] Add `.editorconfig`, `Directory.Build.props`, `Directory.Packages.props`.
+### Phase 0 — Safety net & housekeeping · _S_ · **done except branch policy**
+- [ ] Protect the deploy branch: add an Azure DevOps **build validation** policy that uses the pipeline, so a failing build blocks the merge. _(Repository setting; needs an admin.)_
+- [x] Pipeline: a **Validate** stage (restore, build, test, publish results) runs on PRs and pushes. **Deploy** runs only on `master` after Validate passes, and publishes the API project only. Which branch deploys is unchanged (`master`).
+- [x] Junk removed: `__azurite_db_table__.json` (tracked) and `.DS_Store` deleted and git-ignored. `*.csproj.user` was already ignored. README written (setup, config keys, run, test, CI). `appsettings.Example.json` template added.
+- [x] `tests/ClientPortal.IntegrationTests` with `WebApplicationFactory`. SQL- and XML-backed services are faked (NSubstitute), and users and refresh tokens use the EF in-memory provider, so **no database is needed**. It covers the route table, token required on every endpoint, client isolation where it exists, status codes, the error body, pagination headers, and login/refresh. `KnownIssues/` holds skipped tests for S2, S4, S7, S9, B3, B4, B5 and B9, to be un-skipped as each is fixed.
+- [x] `.editorconfig`, `Directory.Build.props`, `Directory.Packages.props` (central package versions, no version changes). Dockerfile and `.dockerignore` updated to match.
+- [ ] _Moved to Phase 7:_ database-backed tests (Testcontainers SQL Server), which need the procedure/view schema in source control first.
 
 ### Phase 1 — Critical security & bug fixes (in place, before moving files) · _M_
 - [ ] **S2** Restore and add tenant checks on every endpoint listed above, with an integration test per endpoint proving client A cannot touch client B's resource.
 - [ ] **S3** Remove `DangerousAcceptAnyServerCertificateValidator`. If the XML host uses a private CA, pin or trust that CA explicitly.
 - [ ] **S4** Developer exception page only in Development. Stop returning `ex.Message` to callers.
 - [ ] **S7** Take `creator` from the token, and deprecate the route segment.
+- [ ] **S9** Reject inactive users at login and refresh.
 - [ ] **S8** Add the built-in `RateLimiter` on `/auth` and `/refresh`.
 - [ ] **B1–B6, B9** Fix the bugs listed in §2.2.
 - [ ] Plan **S1 / S5 / S6**, which need decisions (see §6) and are delivered in Phase 5.

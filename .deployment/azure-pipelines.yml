@@ -1,21 +1,68 @@
+# Build, test and (on master only) deploy ClientPortal-API.
+#
+# Pull requests: build + tests. For Azure Repos the `pr:` block below is ignored; add a
+#   "Build validation" branch policy that uses this pipeline so a failing build blocks the merge.
+# Push to master: build + tests, then publish to the server. Deploy runs only if tests pass.
+
 trigger:
   branches:
     include:
       - master
 
-pr: none
+pr:
+  branches:
+    include:
+      - main
+      - master
 
 pool:
   name: 'MyOwdAgent'
 
 variables:
+  buildConfiguration: 'Release'
   publishDir: '/var/www/api.portal.owd.com'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_NOLOGO: 'true'
 
 stages:
-  - stage: BuildAndDeploy
+  - stage: Validate
+    displayName: 'Build and test'
+    jobs:
+      - job: BuildAndTest
+        displayName: 'Build and test'
+        steps:
+          - checkout: self
+
+          - script: dotnet restore ClientPortal-API.sln
+            displayName: 'Restore'
+
+          - script: dotnet build ClientPortal-API.sln --configuration $(buildConfiguration) --no-restore
+            displayName: 'Build'
+
+          - script: >
+              dotnet test ClientPortal-API.sln
+              --configuration $(buildConfiguration)
+              --no-build
+              --logger trx
+              --results-directory $(Agent.TempDirectory)/TestResults
+              --collect "XPlat Code Coverage"
+            displayName: 'Test'
+
+          - task: PublishTestResults@2
+            displayName: 'Publish test results'
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'VSTest'
+              testResultsFiles: '$(Agent.TempDirectory)/TestResults/**/*.trx'
+              failTaskOnFailedTests: true
+
+  - stage: Deploy
+    displayName: 'Deploy'
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'), ne(variables['Build.Reason'], 'PullRequest'))
     jobs:
       - job: Deploy
-        displayName: 'Build and Deploy App'
+        displayName: 'Publish and restart'
         steps:
           - checkout: self
 
@@ -32,13 +79,8 @@ stages:
               OverWrite: true
             displayName: 'Copying appsettings.json file'
 
-          - script: dotnet restore
-            displayName: 'Install dependencies'
-
-          - script: dotnet build --configuration Release --no-restore
-            displayName: 'Build app'
-
-          - script: dotnet publish -c Release -o $(publishDir)
+          # Publish the API project only (publishing the solution would also copy the test project).
+          - script: dotnet publish ClientPortal-API.csproj --configuration $(buildConfiguration) --output $(publishDir)
             displayName: 'Publish app'
 
           - script: |
