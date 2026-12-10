@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Microsoft.Extensions.Caching.Memory;
+using ClientPortal.Application.Common.Caching;
 using Microsoft.Extensions.Primitives;
 
 namespace ClientPortal_API.Utility.v1;
@@ -8,9 +8,6 @@ namespace ClientPortal_API.Utility.v1;
 public static class CacheKeys
 {
     public static string AsnGridRegion(int clientId) => $"region:grid_asn:{clientId}";
-    public static string AsnWidget(int clientId) => $"asn_widget_{clientId}";
-    public static string ClientDashboard(int clientId) => $"client_dashboard_{clientId}";
-    public static string AsnInventoryDashboard(int clientId) => $"asn_inventory_dashboard_{clientId}";
 }
 
 /// <summary>
@@ -46,14 +43,13 @@ public sealed class CacheInvalidator : ICacheInvalidator
 public static class AsnCacheInvalidation
 {
     /// <summary>
-    /// After an ASN write: drop that client's cached ASN grid pages, plus the ASN widget and the
-    /// dashboards that show ASN data. Other clients' entries are untouched.
+    /// After an ASN write: drop that client's cached ASN grid pages (legacy IMemoryCache) and everything the
+    /// new cache holds about its ASNs (the ASN widget, which the dashboards are built from). Other clients'
+    /// entries are untouched.
     /// </summary>
-    public static void InvalidateAsnData(this IMemoryCache cache, ICacheInvalidator invalidator, int clientId)
+    public static async Task InvalidateAsnDataAsync(this ICacheInvalidator invalidator, ICacheService cache, int clientId)
     {
         invalidator.InvalidateRegion(CacheKeys.AsnGridRegion(clientId));
-        cache.Remove(CacheKeys.AsnWidget(clientId));
-        cache.Remove(CacheKeys.ClientDashboard(clientId));
-        cache.Remove(CacheKeys.AsnInventoryDashboard(clientId));
+        await cache.RemoveByTagAsync(CacheTags.ClientAsns(clientId));
     }
 }

@@ -68,7 +68,7 @@ public sealed class AuthTests : IClassFixture<ClientPortalApiFactory>
 
         using var response = await client.GetAsync("/api/v1/facilities");
 
-        // Fake facility service returns null, which MVC writes as 204.
+        // The fake facility repository returns an empty list by default.
         Assert.True(response.IsSuccessStatusCode, $"Expected success, got {(int)response.StatusCode}.");
     }
 

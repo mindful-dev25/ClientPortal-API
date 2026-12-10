@@ -90,6 +90,43 @@ public sealed class LayerDependencyTests
         Assert.All(exceptions, t => Assert.True(typeof(AppException).IsAssignableFrom(t), $"{t.FullName} must derive from AppException."));
     }
 
+    [Fact]
+    public void Migrated_controllers_depend_only_on_Application()
+    {
+        // Phase 4: controllers in ClientPortal.Api.Controllers are thin and use Application services only,
+        // never Infrastructure or the legacy ClientPortal_API code.
+        var controllers = Api.GetTypes()
+            .Where(t => t.Namespace == "ClientPortal.Api.Controllers" && t.Name.EndsWith("Controller", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(controllers);
+
+        foreach (var controller in controllers)
+        {
+            var dependencies = controller.GetConstructors().SelectMany(c => c.GetParameters()).Select(p => p.ParameterType).ToList();
+
+            Assert.All(dependencies, type =>
+            {
+                Assert.NotEqual(Infrastructure, type.Assembly);
+                Assert.False(type.Namespace?.StartsWith("ClientPortal_API", StringComparison.Ordinal) == true,
+                    $"{controller.Name} depends on legacy type {type.FullName}.");
+            });
+        }
+    }
+
+    [Fact]
+    public void Repositories_are_internal()
+    {
+        // Callers use the Application interfaces through DI, never the SQL implementations.
+        var publicClasses = Infrastructure.GetTypes()
+            .Where(t => t.IsPublic && t.IsClass && !t.IsAbstract)
+            .Where(t => t.Namespace?.EndsWith(".Repositories", StringComparison.Ordinal) == true)
+            .Select(t => t.FullName)
+            .ToList();
+
+        Assert.Empty(publicClasses);
+    }
+
     private static List<string> ReferenceNames(Assembly assembly) =>
         assembly.GetReferencedAssemblies().Select(a => a.Name!).ToList();
 

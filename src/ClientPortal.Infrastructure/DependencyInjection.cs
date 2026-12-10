@@ -1,8 +1,14 @@
 using ClientPortal.Application.Common.Caching;
+using ClientPortal.Application.Facilities;
+using ClientPortal.Application.ShipMethods;
+using ClientPortal.Application.Widgets;
 using ClientPortal.Infrastructure.Caching;
 using ClientPortal.Infrastructure.LegacyXmlApi;
 using ClientPortal.Infrastructure.Options;
+using ClientPortal.Infrastructure.Persistence;
+using ClientPortal.Infrastructure.Repositories;
 using ClientPortal.Infrastructure.Sql;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
@@ -29,6 +35,16 @@ public static class DependencyInjection
 
         services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
         services.AddScoped<IStoredProcedureExecutor, StoredProcedureExecutor>();
+
+        // Repositories: one per feature, added as features migrate (Phase 4).
+        services.AddScoped<IFacilityRepository, FacilityRepository>();
+        services.AddScoped<IShipMethodRepository, ShipMethodRepository>();
+        services.AddScoped<IWidgetRepository, WidgetRepository>();
+
+        // Read-only EF context over the widget views.
+        services.AddDbContext<WidgetViewsDbContext>((provider, options) => options
+            .UseSqlServer(provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString)
+            .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         services.AddHybridCache();
         services.AddSingleton<ICacheService, HybridCacheService>();

@@ -201,8 +201,29 @@ Decisions taken: **no `client_id = 0` exception** (every endpoint serves only th
   - _Found:_ v1 grids disagree on empty pages: the orders grid returns 204, the ASN and inventory grids 200 with `[]`. `[Paginated(NoContentWhenEmpty = true)]` keeps each contract; align them in v2.
   - _Found:_ in Phase 2, `Unit/` tests lived in the integration test project; they moved to `ClientPortal.UnitTests` (`Legacy/`, `Mapping/`).
 
-### Phase 4 — Migrate feature by feature (one PR each, smallest first) · _L_
+### Phase 4 — Migrate feature by feature (one PR each, smallest first) · _L_ · **in progress (4 of 8)**
 Order: **Facilities → ShipMethods → Widgets → Dashboard → Inventory → Orders → ASN → Auth**.
+
+Progress:
+- [x] **Facilities** and **ShipMethods** (done together: both are one-action, client-independent reference lists). `FacilitiesController` / `ShipMethodsController` → `IFacilityService` / `IShipMethodService` (Application) → `IFacilityRepository` / `IShipMethodRepository` (Application interfaces, stored-procedure implementations in `Infrastructure/Repositories`). Routes, response JSON (PascalCase `Code`/`Display`, `ListValue`/`ReferenceNum`) and the two-item error body are unchanged. The legacy controllers, services and DTOs are deleted. The integration tests fake the **repositories**, so the real service, controller and exception handler run (`Characterization/ReferenceDataTests`).
+  - Pattern decisions for the remaining features:
+    - **Error body:** actions declare their v1 contract with `[ErrorCode("CODE", Message = …, Details = …)]`; `ApiExceptionHandler` then writes the same two items the v1 catch blocks built (summary, then the error, sanitized for 5xx). No try/catch in migrated actions.
+    - **Read models** that are plain lists (facilities, ship methods) are Application DTOs with `[JsonPropertyName]`, deserialized straight from the procedure's JSON. Domain types are added when a feature has behaviour or invariants (orders, ASNs), not for lookup lists.
+    - **Cancellation:** actions pass the request's `CancellationToken` to SQL and HTTP. A request the client abandoned is logged as information and gets 499, not a 500.
+    - Reference data stays **uncached**, as in v1, so a new facility or ship method shows up at once.
+  - _Fixed:_ the ship-methods error summary said "Error retrieving Widget." (copy-paste); it is now "Error retrieving the Shipping Methods.". `errorCode` and status are unchanged.
+  - _Removed:_ the unused `listName` ("Service") that v1 passed but the procedure never read, and an unused read of the `client_id` claim.
+- [x] **Widgets** and **Dashboard** (done together: a dashboard only assembles widgets). `WidgetsController` / `DashboardController` → `IWidgetService` / `IDashboardService` → `IWidgetRepository`, implemented with a read-only EF Core context over the widget views (`Infrastructure/Persistence/WidgetViewsDbContext`, keyless, no tracking). The widget arithmetic (status counts, shipped percentage, day/month/quarter/year windows, top 10, per-day grouping) moved unchanged into `WidgetCalculations` and is unit-tested. Routes, JSON names (including v1's `soldRank` on returned items) and error codes are unchanged.
+  - **Client check:** the service calls `EnsureCanAccessClient` before touching the cache or the database. It throws `ClientAccessDeniedException`, which the handler maps to **401** as v1 did (it was a 403 `ForbiddenException` before this slice; nothing used it yet).
+  - **Caching:** each widget is cached through `ICacheService`, tagged `client:{id}` (plus `:asn` / `:inventory`). Dashboards no longer keep their own copy; they are built from the cached widgets, so there is one entry to invalidate. ASN writes (`AsnService`, still legacy) now drop the ASN-tagged entries through `InvalidateAsnDataAsync`.
+  - **Error details** may contain `{client_id}`; the handler fills it from the route, so the summary item still names the client as in v1.
+  - _Changed (flag to the frontend):_
+    - Freshness: v1 used a 60 s sliding / 1 h absolute expiry; HybridCache has no sliding expiry, so widgets now live for `MemCache:AbsoluteTTL` (1 h) unless an ASN write drops them. Lower the TTL if that is too stale for orders.
+    - "MM/dd/yyyy" view dates are parsed with the invariant culture (v1 used the server culture, which only worked on en-US servers).
+    - A 404 now has the v1 error body (v1 sent an empty 404). The 401 message reads "Client Id: 8" (v1 had a double space) and the per-action summary texts were made consistent (v1 had copy-paste variants such as "Promises Met" on the ASN widget).
+  - _Kept, to fix with the frontend:_ `GET dashboard/returns/{id}` returns the **ASN and inventory** dashboard (v1 bug: it called the wrong service method). `IDashboardService.GetReturnsDashboardAsync` exists and is tested; switching the route is a one-line change once the frontend expects returns data.
+  - _Removed:_ the legacy widget/dashboard services, operations, DTOs, schema classes, their `SchemaMappings` methods and AutoMapper equivalence tests, and the widget `DbSet`s on `DataContext`. The EF migration snapshot still lists the views; that history goes in Phase 7.
+- [ ] Inventory · [ ] Orders · [ ] ASN · [ ] Auth
 
 For each feature:
 1. Move the entities and DTOs into the new namespaces (records, PascalCase, real namespaces).

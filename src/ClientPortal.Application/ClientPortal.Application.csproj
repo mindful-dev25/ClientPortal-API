@@ -19,4 +19,8 @@
     <ProjectReference Include="..\ClientPortal.Domain\ClientPortal.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClientPortal.UnitTests" />
+  </ItemGroup>
+
 </Project>

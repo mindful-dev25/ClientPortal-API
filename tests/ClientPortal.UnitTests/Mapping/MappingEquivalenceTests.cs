@@ -36,11 +36,6 @@ public sealed class MappingEquivalenceTests
         cfg.CreateMap<InventorySchema.KitComponents, InventoryDTO.KitComponents>();
         cfg.CreateMap<InventorySchema.PackagingInstructions, InventoryDTO.PackagingInstructions>();
         cfg.CreateMap<UpdateOrderSchema.UpdateOrder, UpdateOrderDTO.UpdateOrderResponse>();
-        cfg.CreateMap<Widget.PromisesMet, WidgetDTO.GetPromisesMet>();
-        cfg.CreateMap<Widget.Receives, WidgetDTO.GetReceives>();
-        cfg.CreateMap<Widget.AverageReturns, WidgetDTO.GetAverageReturns>();
-        cfg.CreateMap<Widget.AverageUnitsReturned, WidgetDTO.GetAverageUnitsReturned>();
-        cfg.CreateMap<Widget.TopReturnedItems, WidgetDTO.GetTopReturnedItems>();
     }).CreateMapper();
 
     [Fact] public void Order() => AssertSameAsAutoMapper<OrderSchema.Order, OrderDTO.GetOrder>(s => s.ToDto());
@@ -57,11 +52,6 @@ public sealed class MappingEquivalenceTests
     [Fact] public void Inventory_kit_components() => AssertSameAsAutoMapper<InventorySchema.KitComponents, InventoryDTO.KitComponents>(s => s.ToDto());
     [Fact] public void Inventory_packaging_instructions() => AssertSameAsAutoMapper<InventorySchema.PackagingInstructions, InventoryDTO.PackagingInstructions>(s => s.ToDto());
     [Fact] public void Order_update_response() => AssertSameAsAutoMapper<UpdateOrderSchema.UpdateOrder, UpdateOrderDTO.UpdateOrderResponse>(s => s.ToDto());
-    [Fact] public void Widget_promises_met() => AssertSameAsAutoMapper<Widget.PromisesMet, WidgetDTO.GetPromisesMet>(s => s.ToDto());
-    [Fact] public void Widget_receives() => AssertSameAsAutoMapper<Widget.Receives, WidgetDTO.GetReceives>(s => s.ToDto());
-    [Fact] public void Widget_average_returns() => AssertSameAsAutoMapper<Widget.AverageReturns, WidgetDTO.GetAverageReturns>(s => s.ToDto());
-    [Fact] public void Widget_average_units_returned() => AssertSameAsAutoMapper<Widget.AverageUnitsReturned, WidgetDTO.GetAverageUnitsReturned>(s => s.ToDto());
-    [Fact] public void Widget_top_returned_items() => AssertSameAsAutoMapper<Widget.TopReturnedItems, WidgetDTO.GetTopReturnedItems>(s => s.ToDto());
 
     private static void AssertSameAsAutoMapper<TSource, TDestination>(Func<TSource?, TDestination?> map)
         where TSource : class, new()

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using ClientPortal.Application.Common.Exceptions;
 using ClientPortal_API.Schemas.v1;
 using Microsoft.AspNetCore.Diagnostics;
@@ -7,7 +9,8 @@ namespace ClientPortal.Api.Common;
 
 /// <summary>
 /// Turns exceptions into the v1 error body (<c>{ "errorResponses": [ ... ] }</c>), so actions need no
-/// try/catch. Replaces the ~158 hand-written ErrorResponse blocks as features migrate (Phase 4).
+/// try/catch. Replaces the ~158 hand-written ErrorResponse blocks as features migrate (Phase 4);
+/// <see cref="ErrorCodeAttribute"/> keeps each action's v1 error code and summary item.
 /// <list type="bullet">
 /// <item><see cref="AppException"/> subclasses map to fixed statuses and their message is returned.</item>
 /// <item>Anything else is a 500 with a generic message and the trace id; the exception is logged.
@@ -16,12 +19,24 @@ namespace ClientPortal.Api.Common;
 /// The body stays in the v1 shape. Switching to RFC 9457 ProblemDetails is a contract change for the
 /// frontend (plan §6, question 4) and belongs to Phase 6.
 /// </summary>
-public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log, IHostEnvironment environment) : IExceptionHandler
+public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log, IHostEnvironment environment) : IExceptionHandler
 {
     public const string GenericMessage = "An unexpected error occurred.";
 
+    /// <summary>Non-standard status (nginx's) for a request the client abandoned. Nobody receives it; it keeps logs honest.</summary>
+    public const int ClientClosedRequest = 499;
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // Actions pass the request's cancellation token down to SQL and HTTP calls. If the caller went away,
+        // that is not a server error and there is nobody to send a body to.
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            log.LogInformation("Request cancelled by the client");
+            httpContext.Response.StatusCode = ClientClosedRequest;
+            return true;
+        }
+
         var (status, defaultCode) = Classify(exception);
         var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
 
@@ -34,20 +49,37 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log, IHostE
             log.LogInformation("Request rejected with {StatusCode} ({ExceptionType}): {Message}", status, exception.GetType().Name, exception.Message);
         }
 
-        // The middleware clears the endpoint before calling handlers; the feature keeps it.
-        var endpoint = httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? httpContext.GetEndpoint();
-        var errorCode = endpoint?.Metadata.GetMetadata<ErrorCodeAttribute>()?.Code ?? defaultCode;
+        // The middleware clears the endpoint and route values before calling handlers; the feature keeps them.
+        var feature = httpContext.Features.Get<IExceptionHandlerFeature>();
+        var endpoint = feature?.Endpoint ?? httpContext.GetEndpoint();
+        var routeValues = feature?.RouteValues ?? httpContext.Request.RouteValues;
+        var contract = endpoint?.Metadata.GetMetadata<ErrorCodeAttribute>();
+        var errorCode = contract?.Code ?? defaultCode;
 
-        var error = new API.ErrorResponse
+        var errors = new List<API.ErrorResponse>(2);
+
+        if (contract?.Message is not null)
+        {
+            // v1 shape: a fixed summary first, then the error.
+            errors.Add(new API.ErrorResponse
+            {
+                errorCode = errorCode,
+                errorMessage = contract.Message,
+                errorDetails = ExpandRouteValues(contract.Details, routeValues),
+                errorInfoUrl = null,
+            });
+        }
+
+        errors.Add(new API.ErrorResponse
         {
             errorCode = errorCode,
             errorMessage = status >= StatusCodes.Status500InternalServerError ? GenericMessage : exception.Message,
             errorDetails = Details(exception, status, traceId),
             errorInfoUrl = null,
-        };
+        });
 
         httpContext.Response.StatusCode = status;
-        await httpContext.Response.WriteAsJsonAsync(new API.ErrorResponses { errorResponses = new[] { error } }, cancellationToken);
+        await httpContext.Response.WriteAsJsonAsync(new API.ErrorResponses { errorResponses = errors.ToArray() }, cancellationToken);
         return true;
     }
 
@@ -59,10 +91,21 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log, IHostE
         ForbiddenException => (StatusCodes.Status403Forbidden, "FORBIDDEN"),
         ConflictException => (StatusCodes.Status409Conflict, "CONFLICT"),
         ExternalServiceException => (StatusCodes.Status502BadGateway, "UPSTREAM_ERROR"),
+        ClientAccessDeniedException => (StatusCodes.Status401Unauthorized, "UNAUTHORIZED"),
         UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "UNAUTHORIZED"),
         BadHttpRequestException badRequest => (badRequest.StatusCode, "BAD_REQUEST"),
         _ => (StatusCodes.Status500InternalServerError, "UNHANDLED_ERROR"),
     };
+
+    /// <summary>Replaces <c>{name}</c> with the request's route value, as v1 messages included the client id.</summary>
+    public static string? ExpandRouteValues(string? template, RouteValueDictionary? routeValues) =>
+        template is null || routeValues is null
+            ? template
+            : RouteValuePlaceholder().Replace(template, match =>
+                routeValues.TryGetValue(match.Groups[1].Value, out var value) ? Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty : match.Value);
+
+    [GeneratedRegex(@"\{(\w+)\}")]
+    private static partial Regex RouteValuePlaceholder();
 
     private string? Details(Exception exception, int status, string traceId)
     {

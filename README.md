@@ -27,9 +27,9 @@ Api  ──►  Infrastructure  ──►  Application  ──►  Domain
 |---|---|
 | `src/ClientPortal.Domain` | Entities, value objects and enums. Depends on nothing. Empty until features move in (Phase 4). |
 | `src/ClientPortal.Application` | Use cases and the contracts they need. `Common/` holds the shared building blocks: exceptions that map to HTTP statuses, `ICurrentUser`, paging (`PageRequest`, `PagedResult<T>`, `SortWhitelist`) and `ICacheService`. |
-| `src/ClientPortal.Infrastructure` | SQL Server and the XML API. `Sql/` runs stored procedures (`IStoredProcedureExecutor`, `SqlParameters`), `LegacyXmlApi/` is the one XML API client (with resilience), `Caching/` implements `ICacheService` on HybridCache, `Options/` holds the validated settings. |
-| `src/ClientPortal.Api` | The web host. `Program.cs` only composes the layers; `Extensions/` registers services and the pipeline, `Common/` holds the exception handler, current user and pagination filter. |
-| `src/ClientPortal.Api/Operations/v1`, `Services/v1`, `DTOs/v1`, `Schemas/v1`, `Data/v1`, `Mappings/v1`, `Utility/v1` | The v1 code, still in its original shape (namespace `ClientPortal_API`). It moves into the layers feature by feature in Phase 4; `AddLegacyFeatures` registers what is left. |
+| `src/ClientPortal.Infrastructure` | SQL Server and the XML API. `Sql/` runs stored procedures (`IStoredProcedureExecutor`, `SqlParameters`), `LegacyXmlApi/` is the one XML API client (with resilience), `Caching/` implements `ICacheService` on HybridCache, `Options/` holds the validated settings, `Repositories/` implements the feature repositories, `Persistence/` holds the read-only EF context over the widget views. |
+| `src/ClientPortal.Api` | The web host. `Program.cs` only composes the layers; `Extensions/` registers services and the pipeline, `Common/` holds the exception handler, current user and pagination filter, `Controllers/` holds the migrated (thin) controllers. |
+| `src/ClientPortal.Api/Operations/v1`, `Services/v1`, `DTOs/v1`, `Schemas/v1`, `Data/v1`, `Mappings/v1`, `Utility/v1` | The v1 code, still in its original shape (namespace `ClientPortal_API`). It moves into the layers feature by feature in Phase 4 (facilities, ship methods, widgets and dashboards so far); `AddLegacyFeatures` registers what is left. |
 | `src/ClientPortal.Api/Migrations` | EF migrations (mostly stored-procedure scripts) |
 | `SQL/v1` | Stored-procedure scripts |
 | `tests/` | See [Tests](#tests) |
@@ -90,7 +90,7 @@ No database or XML API is needed for any of them.
 |---|---|
 | `tests/ClientPortal.IntegrationTests` | Starts the API in memory with `WebApplicationFactory`. Services that reach SQL Server or the XML API are replaced with fakes, and the user and refresh-token tables use the EF Core in-memory provider. They pin down the HTTP contract: routes, authentication, client isolation, status codes, the error body shape and pagination headers, so the refactoring can't change behaviour by accident. `Characterization/` describes how the API behaves and must stay green; `Security/` covers the Phase 1 fixes. |
 | `tests/ClientPortal.UnitTests` | The building blocks without starting the API: paging and sort validation, SQL parameters and error outputs, the XML request envelope (byte-for-byte equal to the v1 services) and response handling, the cache, options validation, the exception handler, current user and pagination filter. `Legacy/` covers the Phase 1 helpers; `Mapping/MappingEquivalenceTests` checks the schema-to-DTO mappings against AutoMapper, which the API used before Phase 2. |
-| `tests/ClientPortal.ArchitectureTests` | The dependency rule between the layers, and namespace conventions. |
+| `tests/ClientPortal.ArchitectureTests` | The dependency rule between the layers, namespace conventions, migrated controllers depending only on Application, and internal repositories. |
 
 Testing the stored procedures themselves needs a SQL Server schema. That is planned for Phase 7 (database project and Testcontainers).
 

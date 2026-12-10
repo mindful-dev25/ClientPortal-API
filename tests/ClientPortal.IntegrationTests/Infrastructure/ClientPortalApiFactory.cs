@@ -1,14 +1,16 @@
+using ClientPortal.Application.Common.Caching;
+using ClientPortal.Application.Facilities;
+using ClientPortal.Application.ShipMethods;
+using ClientPortal.Application.Widgets;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1;
 using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.Services.v1;
 using ClientPortal_API.Services.v1.Asn;
-using ClientPortal_API.Services.v1.Facility;
 using ClientPortal_API.Services.v1.Inventory;
 using ClientPortal_API.Services.v1.Inventory.XMLService;
 using ClientPortal_API.Services.v1.Orders;
 using ClientPortal_API.Services.v1.Orders.XMLService;
-using ClientPortal_API.Services.v1.ShipMethodList;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -33,15 +35,16 @@ public sealed class ClientPortalApiFactory : WebApplicationFactory<Program>
 
     private readonly string _databaseName = $"client-portal-tests-{Guid.NewGuid():N}";
 
-    public IWidgetService Widgets { get; } = Substitute.For<IWidgetService>();
-    public IDashboardService Dashboards { get; } = Substitute.For<IDashboardService>();
     public IOrderService Orders { get; } = Substitute.For<IOrderService>();
     public IXmlOrderService XmlOrders { get; } = Substitute.For<IXmlOrderService>();
     public IAsnService Asns { get; } = Substitute.For<IAsnService>();
     public IInventoryService Inventory { get; } = Substitute.For<IInventoryService>();
     public IXmlInventoryService XmlInventory { get; } = Substitute.For<IXmlInventoryService>();
-    public IShipMethodListService ShipMethods { get; } = Substitute.For<IShipMethodListService>();
-    public IFacilityService Facilities { get; } = Substitute.For<IFacilityService>();
+    // Migrated features (Phase 4) are faked at the repository, so the real service, controller and
+    // exception handler run.
+    public IShipMethodRepository ShipMethods { get; } = Substitute.For<IShipMethodRepository>();
+    public IFacilityRepository Facilities { get; } = Substitute.For<IFacilityRepository>();
+    public IWidgetRepository WidgetData { get; } = Substitute.For<IWidgetRepository>();
 
     public IGridService<GridResult<GridDTO.GetOrder>, GridDTO.GetOrderGridSearchParameters> OrderGrid { get; } =
         Substitute.For<IGridService<GridResult<GridDTO.GetOrder>, GridDTO.GetOrderGridSearchParameters>>();
@@ -54,7 +57,7 @@ public sealed class ClientPortalApiFactory : WebApplicationFactory<Program>
 
     private IEnumerable<object> AllFakes => new object[]
     {
-        Widgets, Dashboards, Orders, XmlOrders, Asns, Inventory, XmlInventory, ShipMethods, Facilities,
+        Orders, XmlOrders, Asns, Inventory, XmlInventory, ShipMethods, Facilities, WidgetData,
         OrderGrid, InventoryGrid, AsnGrid,
     };
 
@@ -80,8 +83,6 @@ public sealed class ClientPortalApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<DataContext>>();
             services.AddDbContext<DataContext>(options => options.UseInMemoryDatabase(_databaseName));
 
-            Replace(services, Widgets);
-            Replace(services, Dashboards);
             Replace(services, Orders);
             Replace(services, XmlOrders);
             Replace(services, Asns);
@@ -89,6 +90,10 @@ public sealed class ClientPortalApiFactory : WebApplicationFactory<Program>
             Replace(services, XmlInventory);
             Replace(services, ShipMethods);
             Replace(services, Facilities);
+            Replace(services, WidgetData);
+
+            // No caching between requests: each test sets its own fake data. Caching is unit-tested.
+            Replace<ICacheService>(services, new PassThroughCacheService());
             Replace(services, OrderGrid);
             Replace(services, InventoryGrid);
             Replace(services, AsnGrid);

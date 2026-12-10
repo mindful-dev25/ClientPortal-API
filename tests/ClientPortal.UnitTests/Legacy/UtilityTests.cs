@@ -1,6 +1,8 @@
+using ClientPortal.Application.Common.Caching;
 using ClientPortal_API.Utility.v1;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Primitives;
+using NSubstitute;
 
 namespace ClientPortal.UnitTests.Legacy;
 
@@ -10,10 +12,11 @@ public sealed class UtilityTests
     // ---------- B1: ASN cache invalidation ----------
 
     [Fact]
-    public void Invalidating_asn_data_drops_that_clients_grid_pages_widget_and_dashboards_only()
+    public async Task Invalidating_asn_data_drops_that_clients_grid_pages_and_asn_tagged_entries_only()
     {
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var invalidator = new CacheInvalidator();
+        var appCache = Substitute.For<ICacheService>();
 
         void SetGridPage(int clientId, string key) => cache.Set(key, "page", new MemoryCacheEntryOptions()
             .AddExpirationToken(invalidator.GetChangeToken(CacheKeys.AsnGridRegion(clientId))));
@@ -21,21 +24,16 @@ public sealed class UtilityTests
         SetGridPage(7, "grid_asn_7_page_1");
         SetGridPage(7, "grid_asn_7_page_2");
         SetGridPage(8, "grid_asn_8_page_1");
-        cache.Set(CacheKeys.AsnWidget(7), "widget");
-        cache.Set(CacheKeys.ClientDashboard(7), "dashboard");
-        cache.Set(CacheKeys.AsnInventoryDashboard(7), "dashboard");
-        cache.Set(CacheKeys.AsnWidget(8), "widget");
 
-        cache.InvalidateAsnData(invalidator, clientId: 7);
+        await invalidator.InvalidateAsnDataAsync(appCache, clientId: 7);
 
         Assert.False(cache.TryGetValue("grid_asn_7_page_1", out _));
         Assert.False(cache.TryGetValue("grid_asn_7_page_2", out _));
-        Assert.False(cache.TryGetValue(CacheKeys.AsnWidget(7), out _));
-        Assert.False(cache.TryGetValue(CacheKeys.ClientDashboard(7), out _));
-        Assert.False(cache.TryGetValue(CacheKeys.AsnInventoryDashboard(7), out _));
-
         Assert.True(cache.TryGetValue("grid_asn_8_page_1", out _));
-        Assert.True(cache.TryGetValue(CacheKeys.AsnWidget(8), out _));
+
+        // The ASN widget (and so the dashboards built from it) lives in the new cache, tagged per client.
+        await appCache.Received(1).RemoveByTagAsync(CacheTags.ClientAsns(7), Arg.Any<CancellationToken>());
+        Assert.Single(appCache.ReceivedCalls());
     }
 
     [Fact]

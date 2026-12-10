@@ -1,4 +1,5 @@
-﻿using ClientPortal_API.Mappings.v1;
+﻿using ClientPortal.Application.Common.Caching;
+using ClientPortal_API.Mappings.v1;
 using ClientPortal_API.Data.v1;
 using ClientPortal_API.DTOs.v1.Asn;
 using Microsoft.Data.SqlClient;
@@ -6,9 +7,7 @@ using System.Data;
 using System.Text.Json;
 using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.Utility.v1;
-using Microsoft.Extensions.Caching.Memory;
 using System.Text;
-using static ClientPortal_API.Schemas.v1.Dashboard;
 
 namespace ClientPortal_API.Services.v1.Asn
 {
@@ -16,17 +15,17 @@ namespace ClientPortal_API.Services.v1.Asn
     {
         private readonly IConfiguration _config;
         private readonly ILogger<IAsnService> _log;
-        private readonly IMemoryCache _cache;
         private readonly ICacheInvalidator _cacheInvalidator;
+        private readonly ICacheService _appCache;
 
         private readonly DataContext _context;
-        public AsnService(DataContext context, IConfiguration config, ILogger<IAsnService> log, IMemoryCache cache, ICacheInvalidator cacheInvalidator)
+        public AsnService(DataContext context, IConfiguration config, ILogger<IAsnService> log, ICacheInvalidator cacheInvalidator, ICacheService appCache)
         {
             _context = context;
             _config = config;
             _log = log;
-            _cache = cache;
             _cacheInvalidator = cacheInvalidator;
+            _appCache = appCache;
         }
 
         /// <summary>
@@ -170,7 +169,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 }
 
                 _log.LogInformation($"Removing ASN cache for client id: {clientId}");
-                _cache.InvalidateAsnData(_cacheInvalidator, clientId);
+                await _cacheInvalidator.InvalidateAsnDataAsync(_appCache, clientId);
 
                 StringBuilder sbResult = new StringBuilder();
 
@@ -419,7 +418,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 }
 
                 _log.LogInformation($"Removing ASN cache for client id: {clientId}");
-                _cache.InvalidateAsnData(_cacheInvalidator, clientId);
+                await _cacheInvalidator.InvalidateAsnDataAsync(_appCache, clientId);
 
             }
             catch(Exception ex)
@@ -550,7 +549,7 @@ namespace ClientPortal_API.Services.v1.Asn
                 }
 
                 _log.LogInformation($"Removing ASN cache for client id: {clientId}");
-                _cache.InvalidateAsnData(_cacheInvalidator, clientId);
+                await _cacheInvalidator.InvalidateAsnDataAsync(_appCache, clientId);
 
                 StringBuilder sbResult = new StringBuilder();
 

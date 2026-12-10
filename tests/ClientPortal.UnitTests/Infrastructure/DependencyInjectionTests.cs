@@ -1,4 +1,5 @@
 using ClientPortal.Application.Common.Caching;
+using ClientPortal.Application.Widgets;
 using ClientPortal.Infrastructure;
 using ClientPortal.Infrastructure.LegacyXmlApi;
 using ClientPortal.Infrastructure.Options;
@@ -33,6 +34,7 @@ public sealed class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ICacheService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ISqlConnectionFactory>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<XmlApiHealthCheck>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IWidgetRepository>()); // builds the EF view context, opens nothing
 
         // Resolving the client builds its resilience pipeline, which validates the timeout settings.
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IOwdXmlApiClient>());

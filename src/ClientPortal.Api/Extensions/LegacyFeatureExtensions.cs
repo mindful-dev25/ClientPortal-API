@@ -4,12 +4,10 @@ using ClientPortal_API.DTOs.v1;
 using ClientPortal_API.Schemas.v1;
 using ClientPortal_API.Services.v1;
 using ClientPortal_API.Services.v1.Asn;
-using ClientPortal_API.Services.v1.Facility;
 using ClientPortal_API.Services.v1.Inventory;
 using ClientPortal_API.Services.v1.Inventory.XMLService;
 using ClientPortal_API.Services.v1.Orders;
 using ClientPortal_API.Services.v1.Orders.XMLService;
-using ClientPortal_API.Services.v1.ShipMethodList;
 using ClientPortal_API.Utility.v1;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -30,18 +28,14 @@ public static class LegacyFeatureExtensions
         // The v1 actions validate their own input and build their own 400 bodies.
         services.Configure<ApiBehaviorOptions>(options => options.SuppressModelStateInvalidFilter = true);
 
-        services.AddScoped<IWidgetService, WidgetService>();
         services.AddScoped<IGridService<GridResult<GridDTO.GetOrder>, GridDTO.GetOrderGridSearchParameters>, OrderGridService>();
         services.AddScoped<IGridService<GridResult<GridDTO.GetInventory>, GridDTO.GetInventoryGridSearchParameters>, InventoryGridService>();
         services.AddScoped<IGridService<GridResult<GridDTO.GetAsn>, GridDTO.GetAsnGridSearchParameters>, AsnGridService>();
-        services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<JWTService>();
         services.AddScoped<UserService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IAsnService, AsnService>();
         services.AddScoped<IInventoryService, InventoryService>();
-        services.AddScoped<IShipMethodListService, ShipMethodListService>();
-        services.AddScoped<IFacilityService, FacilityService>();
 
         services.AddXmlApiClient<IXmlOrderService, XmlOrderService>(TimeSpan.FromSeconds(60));
         services.AddXmlApiClient<IXmlInventoryService, XmlInventoryService>(TimeSpan.FromSeconds(30));

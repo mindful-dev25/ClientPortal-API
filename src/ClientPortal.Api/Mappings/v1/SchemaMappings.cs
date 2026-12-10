@@ -315,50 +315,6 @@ public static class SchemaMappings
         Message = source.Message,
     };
 
-    // ---------- Widgets ----------
-
-    /// <summary>Widget.PromisesMet → WidgetDTO.GetPromisesMet.</summary>
-    [return: NotNullIfNotNull(nameof(source))]
-    public static WidgetDTO.GetPromisesMet? ToDto(this Widget.PromisesMet? source) => source is null ? null : new WidgetDTO.GetPromisesMet
-    {
-        OnTimePercent = source.OnTimePercent,
-        FulfilmentAccuracyPercent = source.FulfilmentAccuracyPercent,
-        FulfilmentSavings = source.FulfilmentSavings,
-    };
-
-    /// <summary>Widget.Receives → WidgetDTO.GetReceives.</summary>
-    [return: NotNullIfNotNull(nameof(source))]
-    public static WidgetDTO.GetReceives? ToDto(this Widget.Receives? source) => source is null ? null : new WidgetDTO.GetReceives
-    {
-        Total = source.Total,
-        Nonconforming = source.Nonconforming,
-    };
-
-    /// <summary>Widget.AverageReturns → WidgetDTO.GetAverageReturns.</summary>
-    [return: NotNullIfNotNull(nameof(source))]
-    public static WidgetDTO.GetAverageReturns? ToDto(this Widget.AverageReturns? source) => source is null ? null : new WidgetDTO.GetAverageReturns
-    {
-        Total = source.Total,
-    };
-
-    /// <summary>Widget.AverageUnitsReturned → WidgetDTO.GetAverageUnitsReturned.</summary>
-    [return: NotNullIfNotNull(nameof(source))]
-    public static WidgetDTO.GetAverageUnitsReturned? ToDto(this Widget.AverageUnitsReturned? source) => source is null ? null : new WidgetDTO.GetAverageUnitsReturned
-    {
-        Total = source.Total,
-    };
-
-    /// <summary>Widget.TopReturnedItems → WidgetDTO.GetTopReturnedItems.</summary>
-    [return: NotNullIfNotNull(nameof(source))]
-    public static WidgetDTO.GetTopReturnedItems? ToDto(this Widget.TopReturnedItems? source) => source is null ? null : new WidgetDTO.GetTopReturnedItems
-    {
-        ProductId = Convert.ToInt32(source.ProductId),
-        returnQuantity = source.ReturnQuantity,
-        returnRank = source.ReturnRank,
-        Sku = Convert.ToInt32(source.Sku),
-        Name = source.Name,
-    };
-
     private static List<TOut> MapList<TIn, TOut>(List<TIn>? source, Func<TIn, TOut?> map)
         where TIn : class
         where TOut : class

@@ -18,12 +18,13 @@ public sealed class CurrentUserTests
     [Theory]
     [InlineData(8)]
     [InlineData(0)] // no client_id 0 / admin exception (Phase 1 decision)
-    public void Other_clients_are_forbidden(int clientId)
+    public void Other_clients_are_refused_with_401_as_in_v1(int clientId)
     {
         var user = Substitute.For<ICurrentUser>();
         user.ClientId.Returns(7);
         user.IsAdmin.Returns(true);
 
-        Assert.Throws<ForbiddenException>(() => user.EnsureCanAccessClient(clientId));
+        var ex = Assert.Throws<ClientAccessDeniedException>(() => user.EnsureCanAccessClient(clientId));
+        Assert.Equal(clientId, ex.ClientId);
     }
 }
